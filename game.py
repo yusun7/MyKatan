@@ -61,20 +61,29 @@ class Slot:
         else:
             return False
 
+class Shore:
+    def __init__(self, id:int, ports:list):
+        self.id = id
+        self.img_path = f"picture/shore{id}.png"
+        self.ports = ports
+
 class Katan:
     def __init__(self,num_player = 4):
         self.num_player = num_player
+        #地形数据
         self.board = [[TerrianSlot() for _ in range(3)],
                       [TerrianSlot() for _ in range(4)],
                       [TerrianSlot() for _ in range(5)],
                       [TerrianSlot() for _ in range(4)],
                       [TerrianSlot() for _ in range(3)] ]
+        #可放置房屋节点数据
         self.slots = [[Slot() for _ in range(7)],
                       [Slot() for _ in range(9)],
                       [Slot() for _ in range(11)],
                       [Slot() for _ in range(11)],
                       [Slot() for _ in range(9)],
                       [Slot() for _ in range(7)] ]
+        self.shores = []
         self.generateTerrians()
         
     def generateTerrians(self):
@@ -91,9 +100,57 @@ class Katan:
                 x = random.randrange(len(terrianDeck))
                 terrian.terrian = terrianDeck.pop(x)
                 if terrian.terrian == Terrian.DESERT:
+                    # 设置盗贼
                     terrian.set_robber(True)
                 else:
-                    # 选择对应数字
+                    # 选择对应点数
                     x = random.randrange(len(numDiscs))
                     terrian.num = numDiscs.pop(x)
-        #TODO 设置港口
+
+        #设置港口
+        shore1 = Shore(1, [Port.GENERAL, Port.GENERAL, Port.NONE, Port.WOOL, Port.WOOL])
+        shore2 = Shore(2, [Port.NONE, Port.NONE, Port.ORE, Port.ORE, Port.NONE])
+        shore3 = Shore(3, [Port.GENERAL, Port.GENERAL, Port.NONE, Port.WHEAT, Port.WHEAT])
+        shore4 = Shore(4, [Port.NONE, Port.NONE, Port.WOOD, Port.WOOD, Port.NONE])
+        shore5 = Shore(5, [Port.GENERAL, Port.GENERAL, Port.NONE, Port.BRICK, Port.BRICK])
+        shore6 = Shore(6, [Port.NONE, Port.NONE, Port.GENERAL, Port.GENERAL, Port.NONE])
+        shores_x = [shore1, shore3, shore5]
+        shores_y = [shore2, shore4, shore6]
+        while len(shores_y) != 0:
+            if len(shores_x) == len(shores_y):
+                x = random.randrange(len(shores_x))
+                self.shores.append(shores_x.pop(x))
+            else:
+                x = random.randrange(len(shores_y))
+                self.shores.append(shores_y.pop(x))
+
+        self.slots[0][0].set_port(self.shores[0].ports[0])
+        self.slots[0][1].set_port(self.shores[0].ports[1])
+        self.slots[0][2].set_port(self.shores[0].ports[2])
+        self.slots[0][3].set_port(self.shores[0].ports[3])
+        self.slots[0][4].set_port(self.shores[0].ports[4])
+        self.slots[0][5].set_port(self.shores[1].ports[0])
+        self.slots[0][6].set_port(self.shores[1].ports[1])
+        self.slots[1][7].set_port(self.shores[1].ports[2])
+        self.slots[1][8].set_port(self.shores[1].ports[3])
+        self.slots[2][9].set_port(self.shores[1].ports[4])
+        self.slots[2][10].set_port(self.shores[2].ports[0])
+        self.slots[3][10].set_port(self.shores[2].ports[1])
+        self.slots[3][9].set_port(self.shores[2].ports[2])
+        self.slots[4][8].set_port(self.shores[2].ports[3])
+        self.slots[4][7].set_port(self.shores[2].ports[4])
+        self.slots[5][6].set_port(self.shores[3].ports[0])
+        self.slots[5][5].set_port(self.shores[3].ports[1])
+        self.slots[5][4].set_port(self.shores[3].ports[2])
+        self.slots[5][3].set_port(self.shores[3].ports[3])
+        self.slots[5][2].set_port(self.shores[3].ports[4])
+        self.slots[5][1].set_port(self.shores[4].ports[0])
+        self.slots[5][0].set_port(self.shores[4].ports[1])
+        self.slots[4][1].set_port(self.shores[4].ports[2])
+        self.slots[4][0].set_port(self.shores[4].ports[3])
+        self.slots[3][1].set_port(self.shores[4].ports[4])
+        self.slots[3][0].set_port(self.shores[5].ports[0])
+        self.slots[2][0].set_port(self.shores[5].ports[1])
+        self.slots[2][1].set_port(self.shores[5].ports[2])
+        self.slots[1][0].set_port(self.shores[5].ports[3])
+        self.slots[1][1].set_port(self.shores[5].ports[4])
