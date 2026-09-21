@@ -92,25 +92,22 @@ class GameUi:
         self.screen.blit(img, rect)
 
     def renderSlots(self):
+        for road in self.katan.roads:
+            color = self.katan.players[road.player_id].color
+            pygame.draw.line(self.screen, color, self.getSlotPos(road.slot1.position[0], road.slot1.position[1]), self.getSlotPos(road.slot2.position[0], road.slot2.position[1]), 10)
+
         for i, row in enumerate(self.katan.slots):
             for j, slot in enumerate(row):
-                #TODO 放置房子道路
                 img = None
-                if slot.port == game.Port.GENERAL:
-                    img = pygame.image.load("picture/settlement1.png").convert_alpha()
-                elif slot.port == game.Port.BRICK:
-                    img = pygame.image.load("picture/settlement2.png").convert_alpha()
-                elif slot.port == game.Port.ORE:
-                    img = pygame.image.load("picture/settlement3.png").convert_alpha()
-                elif slot.port == game.Port.WHEAT:
-                    img = pygame.image.load("picture/settlement4.png").convert_alpha()
-                elif slot.port == game.Port.WOOD:
-                    img = pygame.image.load("picture/city4.png").convert_alpha()
-                elif slot.port == game.Port.WOOL:
-                    img = pygame.image.load("picture/city3.png").convert_alpha()
+                if slot.player_id >= 0:
+                    if slot.vp == 1:
+                        img = pygame.image.load(f"picture/settlement{slot.player_id}.png").convert_alpha()
+                        img = pygame.transform.smoothscale(img, (22, 22))
+                    elif slot.vp == 2:
+                        img = pygame.image.load(f"picture/city{slot.player_id}.png").convert_alpha()
+                        img = pygame.transform.smoothscale(img, (34, 33))
 
                 if img != None:
-                    img = pygame.transform.smoothscale(img, (24, 22.5))
                     rect = img.get_rect()
                     rect.center = (self.getSlotPos(j, i))
                     self.screen.blit(img, rect)
@@ -150,6 +147,7 @@ katan = game.Katan()
 gameui = GameUi(katan)
 
 running = True
+
 gameui.render(True)
 while running:
     for event in pygame.event.get():
