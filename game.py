@@ -1,14 +1,32 @@
 from enum import Enum
 import random
 
+class DevelopmentCard(Enum):
+    MONOPOLY = "picture/monopoly.png"
+    ROAD_BUILDING = "picture/road_building.png"
+    INVENTION = "picture/invention.png"
+    KNIGHT = "picture/knight.png"
+    VICTORY_POINT = "picture/victory_point.png"
+
+class ResourceCard(Enum):
+    WOOD = "picture/wood.png"
+    BRICK = "picture/brick.png"
+    WHEAT = "picture/wheat.png"
+    WOOL = "picture/wool.png"
+    ORE = "picture/ore.png"
+
 class Terrian(Enum):
-    UNKNOWN = ""
-    FOREST = "picture/forest.png"
-    HILL = "picture/hill.png"
-    FIELD = "picture/field.png"
-    PASTURE = "picture/pasture.png"
-    MOUNTAIN = "picture/mountain.png"
-    DESERT = "picture/desert.png"
+    UNKNOWN = ("", None)
+    FOREST = ("picture/forest.png", ResourceCard.WOOD)
+    HILL = ("picture/hill.png", ResourceCard.BRICK)
+    FIELD = ("picture/field.png", ResourceCard.WHEAT)
+    PASTURE = ("picture/pasture.png", ResourceCard.WOOL)
+    MOUNTAIN = ("picture/mountain.png", ResourceCard.ORE)
+    DESERT = ("picture/desert.png", None)
+
+    def __init__(self, image_path, resource):
+        self.image_path = image_path
+        self.resource = resource
 
 class Port(Enum):
     NONE = 0
@@ -18,7 +36,6 @@ class Port(Enum):
     WOOL = 4
     WHEAT = 5
     ORE = 6
-
 
 # 放地形的地块参数class
 class TerrianSlot:
@@ -81,11 +98,15 @@ class Shore:
 class Player:
     def __init__(self, id:int):
         self.id = id
-        self.resources = []
+        self.resource_cards = []
+        self.development_cards = []
         self.settlements = 5
         self.cities = 4
         self.roads = 15
         self.color = (0,0,0)
+        self.vp = 0
+        self.is_longest_road = False
+        self.is_largest_army = False
         if id == 0:
             self.color = (234,127,46)
         elif id == 1:
@@ -94,6 +115,24 @@ class Player:
             self.color = (209,42,56)
         elif id == 3:
             self.color = (227,229,215)
+
+    def getScore(self) -> int:
+        return self.vp + (2 if self.is_largest_army else 0) + (2 if self.is_longest_road else 0)
+
+    def getNumWood(self) -> int:
+        return self.resource_cards.count(ResourceCard.WOOD)
+
+    def getNumBrick(self) -> int:
+        return self.resource_cards.count(ResourceCard.BRICK)
+
+    def getNumWool(self) -> int:
+        return self.resource_cards.count(ResourceCard.WOOL)
+
+    def getNumWheat(self) -> int:
+        return self.resource_cards.count(ResourceCard.WHEAT)
+
+    def getNumOre(self) -> int:
+        return self.resource_cards.count(ResourceCard.ORE)
 
 class Katan:
     def __init__(self,num_player = 4):
@@ -118,7 +157,10 @@ class Katan:
 
         self.roads = []
         self.shores = []
+        self.development_cards = []
+        self.robber_location = None
         self.generateTerrians()
+        self.generateDevelopmentCards()
         
     def generateTerrians(self):
         terrianDeck = [Terrian.HILL, Terrian.HILL, Terrian.HILL, 
@@ -136,6 +178,7 @@ class Katan:
                 if terrian.terrian == Terrian.DESERT:
                     # 设置盗贼
                     terrian.set_robber(True)
+                    self.robber_location = terrian
                 else:
                     # 选择对应点数
                     x = random.randrange(len(numDiscs))
@@ -189,9 +232,16 @@ class Katan:
         self.slots[1][0].set_port(self.shores[5].ports[3])
         self.slots[1][1].set_port(self.shores[5].ports[4])
 
+    def generateDevelopmentCards(self):
+        self.development_cards.extend([DevelopmentCard.MONOPOLY] * 2)
+        self.development_cards.extend([DevelopmentCard.ROAD_BUILDING] * 2)
+        self.development_cards.extend([DevelopmentCard.INVENTION] * 2)
+        self.development_cards.extend([DevelopmentCard.KNIGHT] * 14)
+        self.development_cards.extend([DevelopmentCard.VICTORY_POINT] * 5)
+
     # 建造道路，建造成功时返回True，不然返回False
     def setRoad(self, player_id:int, slot1:Slot, slot2:Slot) -> bool:
-        slot1, slot2 = self.orderSlots(slot1, slot2)
+        slot1, slot2 = Katan.orderSlots(slot1, slot2)
 
         if not self.isSlotsAdjust(slot1, slot2):
             return False
@@ -206,7 +256,9 @@ class Katan:
         for road in self.roads:
             if slot1 == road.slot1 and slot2 == road.slot2:
                 return False
-            elif slot1 == road.slot1 or slot1 == road.slot2 or slot2 == road.slot1 or slot2 == road.slot2:
+            elif (slot1 == road.slot1 or  slot2 == road.slot1) and (road.slot1.player_id == -1 or road.slot1.player_id == player_id):
+                connect = True
+            elif slot1 == road.slot2 or slot2 == road.slot2 and (road.slot2.player_id == -1 or road.slot2.player_id == player_id):
                 connect = True
 
         if connect:
@@ -217,7 +269,7 @@ class Katan:
             return False
 
     def isSlotsAdjust(self, slot1:Slot, slot2:Slot) -> bool:
-        slot1, slot2 = self.orderSlots(slot1, slot2)
+        slot1, slot2 = Katan.orderSlots(slot1, slot2)
         if slot1.position[1] == slot2.position[1]:
             # 在同一行
             if slot1.position[0] == slot2.position[0]:
@@ -247,7 +299,8 @@ class Katan:
         else:
             return False
 
-    def orderSlots(self, slot1:Slot, slot2:Slot) -> tuple[Slot, Slot]:
+    @classmethod
+    def orderSlots(cls, slot1:Slot, slot2:Slot) -> tuple[Slot, Slot]:
         if slot1.position[1] < slot2.position[1]:
             return slot1, slot2
         elif slot1.position[1] > slot2.position[1]:
@@ -276,6 +329,7 @@ class Katan:
 
             if connect and not hasNeighbor and slot.build_settlement(player_id):
                 self.players[player_id].settlements = self.players[player_id].settlements - 1
+                self.players[player_id].vp = self.players[player_id].vp + 1
                 return True
             else:
                 return False
@@ -287,8 +341,24 @@ class Katan:
         else:
             if slot.build_city(player_id):
                 self.players[player_id].cities = self.players[player_id].cities - 1
+                self.players[player_id].settlements = self.players[player_id].settlements + 1
+                self.players[player_id].vp = self.players[player_id].vp + 1
                 return True
             else:
+                return False
+
+    def giveResource(self, player_id:int, resource:ResourceCard, source_player_id:int = -1) -> bool:
+        if resource == None:
+            return False
+
+        if source_player_id == -1:
+            self.players[player_id].resource_cards.append(resource)
+            return True
+        else:
+            try:
+                self.players[source_player_id].resource_cards.remove(resource)
+                self.players[player_id].resource_cards.append(resource)
+            except:
                 return False
 
     def getNeighborSlots(self, slot:Slot) -> list[Slot]:
@@ -316,3 +386,90 @@ class Katan:
         elif y >= 3 and y <= 4 and x % 2 == 1:
             neighbors.append(self.slots[y + 1][x - 1])
         return neighbors
+
+    def getTerrianSlotNeighborSlots(self, terrian_slot:TerrianSlot) -> list[Slot]:
+        neighbors = []
+        x = terrian_slot.position[0]
+        y = terrian_slot.position[1]
+        if y <= 1:
+            neighbors.append(self.slots[y][x * 2])
+            neighbors.append(self.slots[y][x * 2 + 1])
+            neighbors.append(self.slots[y][x * 2 + 2])
+            neighbors.append(self.slots[y + 1][1 + x * 2])
+            neighbors.append(self.slots[y + 1][1 + x * 2 + 1])
+            neighbors.append(self.slots[y + 1][1 + x * 2 + 2])
+        elif y == 2:
+            neighbors.append(self.slots[y][x * 2])
+            neighbors.append(self.slots[y][x * 2 + 1])
+            neighbors.append(self.slots[y][x * 2 + 2])
+            neighbors.append(self.slots[y + 1][x * 2])
+            neighbors.append(self.slots[y + 1][x * 2 + 1])
+            neighbors.append(self.slots[y + 1][x * 2 + 2])
+        else:
+            neighbors.append(self.slots[y][1 + x * 2])
+            neighbors.append(self.slots[y][1 + x * 2 + 1])
+            neighbors.append(self.slots[y][1 + x * 2 + 2])
+            neighbors.append(self.slots[y + 1][x * 2])
+            neighbors.append(self.slots[y + 1][x * 2 + 1])
+            neighbors.append(self.slots[y + 1][x * 2 + 2])
+        return neighbors
+
+    def getSlotNeighborTerrianSlots(self, slot: Slot) -> list[TerrianSlot]:
+        neighbors = []
+        x = slot.position[0]
+        y = slot.position[1]
+        #上方地块
+        if y > 0 and y < 3:
+            if x % 2 == 0 and x // 2 > 0 and x // 2 < len(self.board[y - 1]):
+                neighbors.append(self.board[y - 1][x // 2 - 1])
+            elif x % 2 == 1:
+                #左上方
+                if x // 2 > 0:
+                    neighbors.append(self.board[y - 1][x // 2 - 1])
+                #右上方
+                if x // 2 < len(self.board[y - 1]):
+                    neighbors.append(self.board[y - 1][x // 2])
+        elif y >= 3:
+            if x % 2 == 0:
+                #左上方
+                if x // 2 > 0:
+                    neighbors.append(self.board[y - 1][x // 2 - 1])
+                #右上方
+                if x // 2 < len(self.board[y - 1]):
+                    neighbors.append(self.board[y - 1][x // 2])
+            elif x % 2 == 1:
+                neighbors.append(self.board[y - 1][x // 2])
+
+        #下方地块
+        if y < 3:
+            if x % 2 == 0:
+                #左下方
+                if x // 2 > 0:
+                    neighbors.append(self.board[y][x // 2 - 1])
+                #右下方
+                if x // 2 < len(self.board[y]):
+                    neighbors.append(self.board[y][x // 2])
+            elif x % 2 == 1:
+                neighbors.append(self.board[y][x // 2])
+        elif y < 5:
+            if x % 2 == 0 and x // 2 > 0 and x // 2 < len(self.board[y]):
+                neighbors.append(self.board[y][x // 2 - 1])
+            elif x % 2 == 1:
+                #左下方
+                if x // 2 > 0:
+                    neighbors.append(self.board[y][x // 2 - 1])
+                #右下方
+                if x // 2 < len(self.board[y]):
+                    neighbors.append(self.board[y][x // 2])
+        return neighbors
+
+    def validForBuildSettlement(self, slot:Slot) -> bool:
+        if slot.player_id != -1:
+            return False
+
+        neighbors = self.getNeighborSlots(slot)
+        for slotx in neighbors:
+            if slotx.player_id != -1:
+                return False
+
+        return True

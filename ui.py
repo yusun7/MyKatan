@@ -1,6 +1,5 @@
 import pygame
 import game
-import os
 
 class GameUi:
     def __init__(self, katan: game.Katan):
@@ -11,15 +10,21 @@ class GameUi:
         self.hex_width = 96
         self.hex_height = 120
         self.screen = pygame.display.set_mode((self.screen_width, self.screen_height))
+        self.render_boxes = None
 
-    def render(self, full = False):
-        if (full):
-            self.screen.fill((240, 214, 155))
-            self.renderShores()
-            self.renderBoard()
-            self.renderSlots()
-        pygame.display.flip()
-        pygame.time.Clock().tick(60)
+    def update(self, everything = False):
+        if everything:
+            pygame.display.flip()
+        else:
+            pygame.display.update(self.render_boxes)
+            self.render_boxes = None
+
+    def render(self):
+        self.screen.fill((240, 214, 155))
+        self.renderShores()
+        self.renderBoard()
+        self.renderSlots()
+        self.renderPlayerPannel()
 
     def renderBoard(self):
         for i, row in enumerate(self.katan.board):
@@ -111,10 +116,29 @@ class GameUi:
                     rect = img.get_rect()
                     rect.center = (self.getSlotPos(j, i))
                     self.screen.blit(img, rect)
-                
 
+    def renderPlayerPannel(self):
+        pannelPositions = [pygame.Rect(5, 5, 200, 150),
+                      pygame.Rect(self.screen_width - 205, 5, 200, 150),
+                      pygame.Rect(self.screen_width - 205, self.screen_height - 155, 200, 150),
+                      pygame.Rect(5, self.screen_height - 155, 200, 150)]
+        player_pos = 3
+        for i, player in enumerate(self.katan.players):
+            pannelPos = pannelPositions[(i + player_pos) % 4]
+            pygame.draw.rect(self.screen, player.color, pannelPos, 0, 10)
+            pygame.draw.rect(self.screen, (0,0,0), pannelPos, 1, 10)
+            font = pygame.font.Font(None, 30)
+            player_name = font.render(f"Player{i}     Score: {player.getScore()}", False, (0,0,0))
+            self.screen.blit(player_name, pannelPos.move(5, 5))
+            row1 = font.render(f"Wood: {player.getNumWood()}    Brick: {player.getNumBrick()}", False, (0,0,0))
+            row2 = font.render(f"Wool: {player.getNumWool()}    Wheat: {player.getNumWheat()}", False, (0,0,0))
+            row3 = font.render(f"Ore: {player.getNumOre()}", False, (0,0,0))
+            self.screen.blit(row1, pannelPos.move(5, 30))
+            self.screen.blit(row2, pannelPos.move(5, 50))
+            self.screen.blit(row3, pannelPos.move(5, 70))
+            
     def getTerrianImg(self, terrian:game.Terrian):
-        img = pygame.image.load(terrian.value).convert_alpha()
+        img = pygame.image.load(terrian.image_path).convert_alpha()
         img = pygame.transform.smoothscale(img, (self.hex_width, self.hex_height))
         return img
     
@@ -143,16 +167,20 @@ class GameUi:
             else:
                 return  hex_x_pos - 0.5 * self.hex_width, hex_y_pos + 0.5 * self.hex_height
 
-katan = game.Katan()
-gameui = GameUi(katan)
+# katan = game.Katan()
+# gameui = GameUi(katan)
 
-running = True
+# running = True
+# s = katan.slots[4][3]
+# s.build_settlement(1)
+# slots = katan.getSlotNeighborTerrianSlots(s)
+# for slot in slots:
+#     print(slot.position)
 
-gameui.render(True)
-while running:
-    for event in pygame.event.get():
-        if event.type == pygame.QUIT:
-            running = False
+# gameui.render()
+# while running:
+#     for event in pygame.event.get():
+#         if event.type == pygame.QUIT:
+#             running = False
 
-    gameui.render()
-
+#     gameui.update(True)

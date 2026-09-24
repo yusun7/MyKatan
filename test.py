@@ -10,6 +10,9 @@ clock = pygame.time.Clock()
 x, y = 400, 300
 speed = 5
 
+screen.fill((30, 30, 30))
+pygame.draw.rect(screen, (0, 200, 255), (x, y, 50, 50))
+
 running = True
 while running:
     for event in pygame.event.get():
