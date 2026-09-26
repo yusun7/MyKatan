@@ -1,5 +1,45 @@
 import pygame
 import game
+import random
+
+def rect_from_points(p1, p2, padding:int = 5) -> pygame.Rect:
+    x1, y1 = p1
+    x2, y2 = p2
+    left = min(x1, x2) - padding
+    top = min(y1, y2) - padding
+    width = abs(x2 - x1) + padding * 2 
+    height = abs(y2 - y1) + padding * 2
+    return pygame.Rect(left, top, width, height)
+
+class Dice:
+    def __init__(self):
+        self.rolling = False
+        self.total_rolls = 10         # 总 roll 次数
+        self.frame_counter = 0        # 帧计数器
+        self.roll_threshold = 3       # 当前需要多少帧 roll 一次
+        self.roll_count = 0
+        self.value = 1
+
+    def startRoll(self):
+        self.rolling = True
+        self.frame_counter = 0
+        self.roll_threshold = 3
+        self.roll_count = 0
+
+    def updateRoll(self):
+        if not self.rolling:
+            return
+
+        self.frame_counter += 1
+
+        if self.frame_counter >= self.roll_threshold:
+            self.frame_counter = 0
+            self.value = random.randint(1, 6)   # 改点数
+            self.roll_count += 1
+            self.roll_threshold += 2                  # 下次需要更多帧
+
+            if self.roll_count >= self.total_rolls:
+                self.rolling = False                  # 停下，dice 是结果
 
 class GameUi:
     def __init__(self, katan: game.Katan):
@@ -11,13 +51,15 @@ class GameUi:
         self.hex_height = 120
         self.screen = pygame.display.set_mode((self.screen_width, self.screen_height))
         self.render_boxes = None
+        self.dices = [Dice(), Dice()]
 
     def update(self, everything = False):
         if everything:
             pygame.display.flip()
         else:
             pygame.display.update(self.render_boxes)
-            self.render_boxes = None
+
+        self.render_boxes = None
 
     def render(self):
         self.screen.fill((240, 214, 155))
@@ -25,6 +67,7 @@ class GameUi:
         self.renderBoard()
         self.renderSlots()
         self.renderPlayerPannel()
+        self.renderDices()
 
     def renderBoard(self):
         for i, row in enumerate(self.katan.board):
@@ -99,7 +142,10 @@ class GameUi:
     def renderSlots(self):
         for road in self.katan.roads:
             color = self.katan.players[road.player_id].color
-            pygame.draw.line(self.screen, color, self.getSlotPos(road.slot1.position[0], road.slot1.position[1]), self.getSlotPos(road.slot2.position[0], road.slot2.position[1]), 10)
+            p1 = self.getSlotPos(road.slot1.position[0], road.slot1.position[1])
+            p2 = self.getSlotPos(road.slot2.position[0], road.slot2.position[1])
+            self.addRenderBoxes([rect_from_points(p1, p2)])
+            pygame.draw.line(self.screen, color, p1, p2, 10)
 
         for i, row in enumerate(self.katan.slots):
             for j, slot in enumerate(row):
@@ -115,6 +161,7 @@ class GameUi:
                 if img != None:
                     rect = img.get_rect()
                     rect.center = (self.getSlotPos(j, i))
+                    self.addRenderBoxes([rect])
                     self.screen.blit(img, rect)
 
     def renderPlayerPannel(self):
@@ -136,7 +183,24 @@ class GameUi:
             self.screen.blit(row1, pannelPos.move(5, 30))
             self.screen.blit(row2, pannelPos.move(5, 50))
             self.screen.blit(row3, pannelPos.move(5, 70))
-            
+        self.addRenderBoxes(pannelPositions)
+
+    def renderDices(self):
+        for i in range(len(self.dices)):
+            img = pygame.image.load(f"picture/dice{self.dices[i].value}.png").convert_alpha()
+            img = pygame.transform.smoothscale(img, (45, 45))
+            rect = img.get_rect()
+            rect.center = (30 + i * 50, self.screen_height / 2 + 30)
+            self.screen.blit(img, rect)
+            self.addRenderBoxes([rect])
+        
+    def addRenderBoxes(self, render_boxes: list):
+        if self.render_boxes != None:
+            self.render_boxes.extend(render_boxes)
+        elif len(render_boxes) > 0:
+            self.render_boxes = []
+            self.render_boxes.extend(render_boxes)
+
     def getTerrianImg(self, terrian:game.Terrian):
         img = pygame.image.load(terrian.image_path).convert_alpha()
         img = pygame.transform.smoothscale(img, (self.hex_width, self.hex_height))

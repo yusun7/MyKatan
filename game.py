@@ -41,7 +41,7 @@ class Port(Enum):
 class TerrianSlot:
     def __init__(self, x:int, y:int):
         self.terrian = Terrian.UNKNOWN
-        self.num = 0
+        self.num = 0  # 地块对应的骰子点数
         self.robber = False
         self.position = (x, y)
 

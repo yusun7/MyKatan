@@ -3,39 +3,53 @@ import ui
 import player_ui
 import stage
 import pygame
-    
+
 class GameControl:
     def __init__(self, num_player: int):
         self.katan = game.Katan(num_player)
         self.gameui = ui.GameUi(self.katan)
-        self.current_stage = stage.InitialSelectSettlementRound1Stage(self.katan, 0)
+        self.current_stage = stage.InitialSelectSettlementRound1Stage(self.gameui, 0)
         self.option_type = stage.OptionType.NONE
-        self.options = []
+        self.option_ui = None
         self.updateAll = True
         self.hasUpdate = True
+        self.animations = []
 
     def run(self):
         running = True
 
         while running:
-            if self.option_type == stage.OptionType.NONE:
-                self.next()
-
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
                     running = False
                 elif event.type == pygame.MOUSEBUTTONDOWN:
-                    #TODO需要检查是否需要执行选择
                     self.handleOptionEvent(event)
-                    pass
+      
+            # 更新动画
+            if len(self.animations) != 0:
+                for i in range(len(self.animations) - 1, -1, -1):
+                    if self.animations[i].isDone():
+                        del self.animations[i]
+                    else:
+                        self.animations[i].update()
 
+                if len(self.animations) == 0:
+                    self.hasUpdate = True
+                    self.updateAll = True
+
+            # 渲染用户交互界面
+            if self.option_ui != None:
+                self.option_ui.render()
+
+            # 更新全部场景
             if self.hasUpdate:
                 self.gameui.render()
 
-            if self.option_type == stage.OptionType.SLOT:
-                self.gameui.render_boxes = player_ui.PlayerUi.selectSlotButtonsRender(self.katan.players[self.current_stage.player_id], self.gameui, self.options)
-            elif self.option_type == stage.OptionType.ROAD:
-                self.gameui.render_boxes = player_ui.PlayerUi.selectRoadButtonsRender(self.katan.players[self.current_stage.player_id], self.gameui, self.options)
+            # 没动画时，尝试进入下一个阶段
+            if self.option_type == stage.OptionType.NONE and len(self.animations) == 0:
+                self.next()
+
+            # 更新屏幕
             self.gameui.update(self.updateAll)
             self.updateAll = False
             self.hasUpdate = False
@@ -45,35 +59,22 @@ class GameControl:
         option_type, options = self.current_stage.options()
         if option_type == stage.OptionType.NONE:
             self.current_stage = self.current_stage.nextStage()
-        else:
-            self.option_type = option_type
-            self.options = options
+            return
+        
+        self.option_type = option_type
+        if option_type == stage.OptionType.SLOT:
+            self.option_ui = player_ui.SelectSlotButtons(self.current_stage.player_id, self.gameui, options, self.current_stage)
+        elif option_type == stage.OptionType.ROAD:
+            self.option_ui = player_ui.SelectRoadButtons(self.current_stage.player_id, self.gameui, options, self.current_stage)
 
     def handleOptionEvent(self, event):
-        if self.option_type == stage.OptionType.SLOT:
-            for slot in self.options:
-                slot_pos = self.gameui.getSlotPos(slot.position[0], slot.position[1])
-                hitbox = pygame.Rect(slot_pos[0] - 15, slot_pos[1] - 15, 30 , 30)
-                if hitbox.collidepoint(event.pos):
-                    if self.current_stage.choose([slot]):
-                        self.option_type = stage.OptionType.NONE
-                        self.options = []
-                        self.hasUpdate = True
-                        self.updateAll = True
-                        break
-        elif self.option_type == stage.OptionType.ROAD:
-            for road in self.options:
-                slot1_pos = self.gameui.getSlotPos(road[0].position[0], road[0].position[1])
-                slot2_pos = self.gameui.getSlotPos(road[1].position[0], road[1].position[1])
-                hitbox = player_ui.PlayerUi.rect_from_points(slot1_pos, slot2_pos)
-                if hitbox.collidepoint(event.pos):
-                    if self.current_stage.choose([road]):
-                        self.option_type = stage.OptionType.NONE
-                        self.options = []
-                        self.hasUpdate = True
-                        self.updateAll = True
-                        break
-            
+        if self.option_ui:
+            success, animations = self.option_ui.mouseDownEvent(event)
+            if success:
+                self.animations.extend(animations)
+                self.option_type = stage.OptionType.NONE
+                self.option_ui = None
+
 
 def main():
     game_control = GameControl(4)
