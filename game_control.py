@@ -31,11 +31,10 @@ class GameControl:
                     if self.animations[i].isDone():
                         del self.animations[i]
                     else:
-                        self.animations[i].update()
+                        self.animations[i].preupdate()
 
-                if len(self.animations) == 0:
-                    self.hasUpdate = True
-                    self.updateAll = True
+                for i in range(len(self.animations)):
+                    self.animations[i].update()
 
             # 渲染用户交互界面
             if self.option_ui != None:
@@ -45,9 +44,13 @@ class GameControl:
             if self.hasUpdate:
                 self.gameui.render()
 
+
             # 没动画时，尝试进入下一个阶段
             if self.option_type == stage.OptionType.NONE and len(self.animations) == 0:
                 self.next()
+
+            # 提示正在行动的玩家
+            self.gameui.renderActionPlayerReminder(self.current_stage.player_id)
 
             # 更新屏幕
             self.gameui.update(self.updateAll)
@@ -66,6 +69,14 @@ class GameControl:
             self.option_ui = player_ui.SelectSlotButtons(self.current_stage.player_id, self.gameui, options, self.current_stage)
         elif option_type == stage.OptionType.ROAD:
             self.option_ui = player_ui.SelectRoadButtons(self.current_stage.player_id, self.gameui, options, self.current_stage)
+        elif option_type == stage.OptionType.DICE:
+            self.option_ui = player_ui.RollDiceButton(self.current_stage.player_id, self.gameui, self.current_stage)
+        elif option_type == stage.OptionType.TERRIAN:
+            self.option_ui = player_ui.SelectTerrianButtons(self.current_stage.player_id, self.gameui, options, self.current_stage)
+        elif option_type == stage.OptionType.RESOURCE_CARD_IN_HAND:
+            self.option_ui = player_ui.RollDiceButton(self.current_stage.player_id, self.gameui, self.current_stage) #TODO update this
+        else:
+            raise RuntimeError(f"未实现的玩家选项界面：{option_type.name}")
 
     def handleOptionEvent(self, event):
         if self.option_ui:

@@ -1,7 +1,7 @@
 from enum import Enum
 from typing import Self
-import game
 import animation
+import game
 import ui
 
 class OptionType(Enum):
@@ -9,9 +9,10 @@ class OptionType(Enum):
     ROAD = 1
     SLOT = 2
     DICE = 3
-    RESOURCE_CARD = 4
-    DEVELOPMENT_CARD = 5
-    PLAYER = 6
+    RESOURCE_CARD_IN_HAND = 4
+    DEVELOPMENT_CARD_IN_HAND = 5
+    TERRIAN = 6
+    PLAYER = 7
 
 class Option:
     def __init__(self, type: OptionType, options: list, multi_choice = False):
@@ -86,17 +87,17 @@ class InitialSelectSettlementRound1Stage(Stage):
             if len(input) != 1:
                 raise ValueError("InitialSelectSettlementRound1Stage只能选一个")
 
-            road = input[0]
-            if self.katan.setRoad(self.player_id, road[0], road[1]):
+            road = self.katan.setRoad(self.player_id, input[0][0], input[0][1])
+            if road:
                 self.substage = self.Substage.END
-                return True, [] #TODO 添加动画
+                return True, [animation.BuildRoadAnimation(self.player_id, road, self.gameui)]
             else:
-                return False
+                return False, None
         else:
-            return True
+            return True, []
 
-    def nextStage(self):
-        if (self.substage != self.Substage.END):
+    def nextStage(self) -> Stage:
+        if self.substage != self.Substage.END:
             raise RuntimeError("InitialSelectSettlementRound1Stage还没结束时无法进入下个阶段")
 
         if self.player_id < len(self.katan.players) - 1:
@@ -134,9 +135,9 @@ class InitialSelectSettlementRound2Stage(Stage):
                     available_road.append((self.slot, slotx))
                 return OptionType.ROAD, available_road
             else:
-                return OptionType.NONE, []
+                return OptionType.NONE, None
 
-    def choose(self, input: list) -> bool:
+    def choose(self, input: list) -> tuple[bool, list]:
         if self.substage == self.Substage.SETTLEMENT:
             if len(input) != 1:
                 raise ValueError("InitialSelectSettlementRound1Stage只能选一个")
@@ -150,21 +151,21 @@ class InitialSelectSettlementRound2Stage(Stage):
                 self.substage = self.Substage.ROAD
                 return True, [animation.BuildSettlementAnimation(self.player_id, self.slot, self.gameui)]
             else:
-                return False
+                return False, None
         elif self.substage == self.Substage.ROAD:
             if len(input) != 1:
                 raise ValueError("InitialSelectSettlementRound1Stage只能选一个")
 
-            road = input[0]
-            if self.katan.setRoad(self.player_id, road[0], road[1]):
+            road = self.katan.setRoad(self.player_id, input[0][0], input[0][1])
+            if road:
                 self.substage = self.Substage.END
-                return True, [] #添加动画
+                return True, [animation.BuildRoadAnimation(self.player_id, road, self.gameui)]
             else:
-                return False
+                return False, None
         else:
-            return True
+            return True, []
 
-    def nextStage(self):
+    def nextStage(self) -> Stage:
         if (self.substage != self.Substage.END):
             raise RuntimeError("InitialSelectSettlementRound1Stage还没结束时无法进入下个阶段")
 
@@ -174,13 +175,14 @@ class InitialSelectSettlementRound2Stage(Stage):
             return ProductionStage(self.gameui, self.player_id)
 
 # 正常回合的资源获取阶段
-class ProductionStage(Stage):
+class ProductionStage(Stage):#TODO 接下来做discard resource阶段
     class Substage(Enum):
         DEV_CARD = 0
         ROLL_DICE = 1
         DISCARD_RESOURCE = 2
         ROBBER = 3
-        END = 4
+        ROB_RESOURCE = 4
+        END = 5
 
     def __init__(self, gameui: ui.GameUi, player_id: int, last_stage: Stage = None):
         self.gameui = gameui
@@ -198,26 +200,124 @@ class ProductionStage(Stage):
             else:
                 return OptionType.DEVELOPMENT_CARD, player.development_cards
         elif self.substage == self.Substage.ROLL_DICE:
-            return OptionType.DICE, []
+            return OptionType.DICE, None
+        elif self.substage == self.Substage.DISCARD_RESOURCE:
+            return OptionType.NONE, None
+        elif self.substage == self.Substage.ROBBER:
+            terrians = []
+            for rows in self.katan.board:
+                for terrian_slot in rows:
+                    if not terrian_slot.robber:
+                        terrians.append(terrian_slot)
+            return OptionType.TERRIAN, terrians
+        elif self.substage == self.Substage.ROB_RESOURCE:
+            #TODO 选择玩家
+            pass
+        elif self.substage == self.Substage.END:
+            return OptionType.NONE, None
 
-    def choose(self, input: list) -> bool:
+    def choose(self, input: list) -> tuple[bool, list]:
         if self.substage == self.Substage.DEV_CARD:
             #TODO 处理打出的dev card
-            return True
+            return True, []
         elif self.substage == self.Substage.ROLL_DICE:
-            dice_num = input[0]
+            dice_num = input[0] + input[1]
+            print(f"{input}: {dice_num}")
+            if dice_num < 2 or dice_num > 12:
+                raise RuntimeError("骰子投出小于2或大于12的数字")
+
+            animations = [animation.RollDiceAnimation(input[0], input[1], self.gameui)]
             if dice_num == 7:
                 self.substage = self.Substage.DISCARD_RESOURCE
-                return True
-            
+                return True, animations
+
+            delay_frame = 0
             for row in self.katan.board:
                 for terrian_slot in row:
-                    if terrian_slot.num == dice_num:
+                    if terrian_slot.num == dice_num and not terrian_slot.robber:
                         neighbor_slots = self.katan.getTerrianSlotNeighborSlots(terrian_slot)
                         for slot in neighbor_slots:
                             if slot.player_id != -1:
                                 for _ in range(slot.vp):
                                     self.katan.giveResource(slot.player_id, terrian_slot.terrian.resource)
+                                    end_x, end_y, _, _ = self.katan.players[slot.player_id].pannel_pos.move(100, 75)
+                                    delay_frame += 3
+                                    animations.append(animation.ResourceCardAnimation(terrian_slot.terrian.resource, self.gameui.getHexCenter(terrian_slot.position[0], terrian_slot.position[1]), (end_x, end_y), self.gameui, delay = 200 + delay_frame))
+            #self.substage = self.Substage.END #TODO uncomment 这一行进入下个阶段
+            return True, animations
         elif self.substage == self.Substage.DISCARD_RESOURCE:
-            pass
+            raise RuntimeError("DISCARD_RESOURCE substage不应该有choose阶段")
+        elif self.substage == self.Substage.ROBBER:
+            terrian_slot = input[0]
+            previous_slot = self.katan.robber_location
+            self.katan.setRobber(terrian_slot)
+            return True, [animation.MoveRobberAnimation(previous_slot, self.gameui)]
+        elif self.substage == self.Substage.ROB_RESOURCE:
+            pass #TODO 选择被抢玩家
+        else:
+            return True, []
+
+    def nextStage(self) -> Stage:
+        if self.substage == self.Substage.DISCARD_RESOURCE:
+            self.substage = self.Substage.ROBBER
+            end_player_id = self.player_id - 1
+            if self.player_id == 0:
+                end_player_id = len(self.katan.players) - 1
+            return DiscardResourceStage(self.gameui, self.player_id, end_player_id, self)
+        elif self.substage == self.Substage.END:
+            #TODO 进入玩家主要阶段
+            raise RuntimeError("TODO:进入玩家主要阶段")
+        else:
+            raise RuntimeError("InitialSelectSettlementRound1Stage还没结束时无法进入下个阶段")
         
+class DiscardResourceStage(Stage):
+    def __init__(self, gameui: ui.GameUi, player_id: int, end_player_id: int, last_stage: Stage):
+        self.gameui = gameui
+        self.player = gameui.katan.players[player_id]
+        self.player_id = player_id
+        self.end_player_id = end_player_id
+        self.last_stage = last_stage
+        resource_cards = self.player.resource_cards
+        self.discard_resource_num = 0
+        if len(resource_cards) > 7:
+            self.discard_resource_num = len(resource_cards) // 2
+
+    def options(self) -> tuple[OptionType, list]:
+        if self.discard_resource_num > 0:
+            return OptionType.RESOURCE_CARD_IN_HAND, self.player.resource_cards
+        else:
+            return OptionType.NONE, None
+
+    def choose(self, input: list) -> tuple[bool, list]:
+        if self.discard_resource_num > 0:
+            if len(input) <= self.discard_resource_num:
+                animations = []
+                delay_frame = 0
+                for resource_card in input:
+                    self.player.resource_cards.remove(resource_card)
+                    start_x, start_y, _, _ = self.player.pannel_pos.move(100, 75)
+                    delay_frame += 3
+                    animations.append(animation.ResourceCardAnimation(
+                                        resource_card,(start_x, start_y),
+                                        self.gameui.getHexCenter(self.katan.robber_location.position[0], self.katan.robber_location.position[1]),
+                                        self.gameui,
+                                        delay=delay_frame))
+                self.discard_resource_num -= len(input)
+                return True, animations
+            else:
+                return False, None
+        else:
+            return True, []
+
+    def nextStage(self) -> Stage:
+        if (self.discard_resource_num > 0):
+            raise RuntimeError("DiscardResourceStage没弃完卡时无法进入下一个阶段")
+    
+        if self.player_id == self.end_player_id:
+            return self.last_stage
+        else:
+            next_player_id = self.player_id + 1
+            if next_player_id < len(self.gameui.katan.players):
+                return DiscardResourceStage(self.gameui, next_player_id, self.end_player_id, self.last_stage)
+            else:
+                return DiscardResourceStage(self.gameui, 0, self.end_player_id, self.last_stage)

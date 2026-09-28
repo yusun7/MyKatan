@@ -104,6 +104,7 @@ class Player:
         self.cities = 4
         self.roads = 15
         self.color = (0,0,0)
+        self.pannel_pos = None
         self.vp = 0
         self.is_longest_road = False
         self.is_largest_army = False
@@ -114,7 +115,7 @@ class Player:
         elif id == 2:
             self.color = (209,42,56)
         elif id == 3:
-            self.color = (227,229,215)
+            self.color = (195,195,195)
 
     def getScore(self) -> int:
         return self.vp + (2 if self.is_largest_army else 0) + (2 if self.is_longest_road else 0)
@@ -240,14 +241,14 @@ class Katan:
         self.development_cards.extend([DevelopmentCard.VICTORY_POINT] * 5)
 
     # 建造道路，建造成功时返回True，不然返回False
-    def setRoad(self, player_id:int, slot1:Slot, slot2:Slot) -> bool:
+    def setRoad(self, player_id:int, slot1:Slot, slot2:Slot) -> Road:
         slot1, slot2 = Katan.orderSlots(slot1, slot2)
 
         if not self.isSlotsAdjust(slot1, slot2):
-            return False
+            return None
 
         if (slot1.player_id != -1 and slot1.player_id != player_id) or (slot2.player_id != -1 and slot2.player_id != player_id):
-            return False
+            return None
         
         connect = False
         if slot1.player_id == player_id or slot2.player_id == player_id:
@@ -255,7 +256,7 @@ class Katan:
 
         for road in self.roads:
             if slot1 == road.slot1 and slot2 == road.slot2:
-                return False
+                return None
             elif (slot1 == road.slot1 or  slot2 == road.slot1) and (road.slot1.player_id == -1 or road.slot1.player_id == player_id):
                 connect = True
             elif slot1 == road.slot2 or slot2 == road.slot2 and (road.slot2.player_id == -1 or road.slot2.player_id == player_id):
@@ -263,10 +264,11 @@ class Katan:
 
         if connect:
             self.players[player_id].roads = self.players[player_id].roads - 1
-            self.roads.append(Road(player_id, slot1, slot2))
-            return True
+            road = Road(player_id, slot1, slot2)
+            self.roads.append(road)
+            return road
         else:
-            return False
+            return None
 
     def isSlotsAdjust(self, slot1:Slot, slot2:Slot) -> bool:
         slot1, slot2 = Katan.orderSlots(slot1, slot2)
@@ -310,10 +312,10 @@ class Katan:
         else:
             return slot2, slot1
 
-    def setSettlement(self, player_id:int, slot:Slot, ignoreConnect = False) -> bool:
+    def setSettlement(self, player_id:int, slot:Slot, ignoreConnect = False) -> Slot:
         if self.players[player_id].settlements == 0:
             # 聚居地达到上限
-            return False
+            return None
         else:
             connect = ignoreConnect
             for road in self.roads:
@@ -330,22 +332,22 @@ class Katan:
             if connect and not hasNeighbor and slot.build_settlement(player_id):
                 self.players[player_id].settlements = self.players[player_id].settlements - 1
                 self.players[player_id].vp = self.players[player_id].vp + 1
-                return True
+                return slot
             else:
-                return False
+                return None
 
-    def setCity(self, player_id:int, slot:Slot) -> bool:
+    def setCity(self, player_id:int, slot:Slot) -> Slot:
         if self.players[player_id].cities == 0:
             # 城市达到上限
-            return False
+            return None
         else:
             if slot.build_city(player_id):
                 self.players[player_id].cities = self.players[player_id].cities - 1
                 self.players[player_id].settlements = self.players[player_id].settlements + 1
                 self.players[player_id].vp = self.players[player_id].vp + 1
-                return True
+                return Slot
             else:
-                return False
+                return None
 
     def giveResource(self, player_id:int, resource:ResourceCard, source_player_id:int = -1) -> bool:
         if resource == None:
@@ -360,6 +362,11 @@ class Katan:
                 self.players[player_id].resource_cards.append(resource)
             except:
                 return False
+
+    def setRobber(self, terrian_slot: TerrianSlot):
+        self.robber_location.set_robber(False)
+        self.robber_location = terrian_slot
+        self.robber_location.set_robber(True)
 
     def getNeighborSlots(self, slot:Slot) -> list[Slot]:
         neighbors = []
