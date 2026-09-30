@@ -29,21 +29,36 @@ class GameUi:
         self.screen_height = 650
         self.hex_width = 96
         self.hex_height = 120
-        self.screen = pygame.display.set_mode((self.screen_width, self.screen_height))
-        self.render_boxes = None
+        self.main_screen = pygame.display.set_mode((self.screen_width, self.screen_height))
+        self.screen = pygame.Surface((self.screen_width, self.screen_height))
+        self.render_boxes = []
+        self.ui_screen = pygame.Surface((self.screen_width, self.screen_height), pygame.SRCALPHA)
+        self.ui_render_boxes = []
         self.dices = [1, 1]
         self.action_player = 0
 
     def update(self, everything = False):
         if everything:
+            self.main_screen.blit(self.screen, (0,0))
             pygame.display.flip()
         else:
-            pygame.display.update(self.render_boxes)
+            for rect in self.render_boxes:
+                self.main_screen.blit(self.screen, rect, rect)
 
-        self.render_boxes = None
+            for rect in self.ui_render_boxes:
+                self.main_screen.blit(self.screen, rect, rect)
+                self.main_screen.blit(self.ui_screen, rect, rect)
+                self.render_boxes.append(rect)
+
+            if len(self.render_boxes) > 0:
+                pygame.display.update(self.render_boxes)
+
+        self.render_boxes.clear()
+        self.ui_render_boxes.clear()
 
     def render(self):
         self.screen.fill((240, 214, 155))
+        self.ui_screen.fill((0, 0, 0, 0))
         self.renderShores()
         self.renderBoard()
         self.renderRoads()
@@ -189,13 +204,13 @@ class GameUi:
     def renderActionPlayerReminder(self, player_id: int):
         if player_id != self.action_player:
             pannel_pos = self.katan.players[self.action_player].pannel_pos.copy()
-            pannel_pos.update(pannel_pos.left + 80, pannel_pos.top + 125, 100, 20)
+            pannel_pos.update(pannel_pos.left + 80, pannel_pos.top + 125, 110, 20)
             pygame.draw.rect(self.screen, self.katan.players[self.action_player].color, pannel_pos)
             self.addRenderBoxes([pannel_pos])
             self.action_player = player_id
 
         pannel_pos = self.katan.players[self.action_player].pannel_pos.copy()
-        pannel_pos.update(pannel_pos.left + 80, pannel_pos.top + 125, 100, 20)
+        pannel_pos.update(pannel_pos.left + 80, pannel_pos.top + 125, 110, 20)
         font = pygame.font.Font(None, 30)
         reminder = font.render("Thinking...", False, color_over_time((0,0,0),self.katan.players[self.action_player].color, 5))
         self.screen.blit(reminder, pannel_pos)
@@ -211,11 +226,10 @@ class GameUi:
             self.addRenderBoxes([rect])
         
     def addRenderBoxes(self, render_boxes: list):
-        if self.render_boxes != None:
-            self.render_boxes.extend(render_boxes)
-        elif len(render_boxes) > 0:
-            self.render_boxes = []
-            self.render_boxes.extend(render_boxes)
+        self.render_boxes.extend(render_boxes)
+
+    def addUiRenderBoxes(self, render_boxes: list):
+        self.ui_render_boxes.extend(render_boxes)
 
     def getTerrianImg(self, terrian:game.Terrian):
         img = pygame.image.load(terrian.image_path).convert_alpha()

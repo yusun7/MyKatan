@@ -15,6 +15,9 @@ class GameControl:
         self.hasUpdate = True
         self.animations = []
 
+        # test
+        self.katan.players[0].resource_cards.extend([game.ResourceCard.BRICK for _ in range(12)])
+
     def run(self):
         running = True
 
@@ -74,11 +77,14 @@ class GameControl:
         elif option_type == stage.OptionType.TERRIAN:
             self.option_ui = player_ui.SelectTerrianButtons(self.current_stage.player_id, self.gameui, options, self.current_stage)
         elif option_type == stage.OptionType.RESOURCE_CARD_IN_HAND:
-            self.option_ui = player_ui.RollDiceButton(self.current_stage.player_id, self.gameui, self.current_stage) #TODO update this
+            self.option_ui = player_ui.SelectDiscardPlayerResourceCard(self.current_stage.player_id, self.gameui, self.current_stage)
+        elif option_type == stage.OptionType.PLAYER:
+            self.option_ui = player_ui.SelectPlayerButton(self.current_stage.player_id, self.gameui, options, self.current_stage)
         else:
             raise RuntimeError(f"未实现的玩家选项界面：{option_type.name}")
 
     def handleOptionEvent(self, event):
+        #TODO 需要分辨时左键还是右键点击
         if self.option_ui:
             success, animations = self.option_ui.mouseDownEvent(event)
             if success:
