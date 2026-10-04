@@ -87,6 +87,10 @@ class Road:
         self.slot2 = slot2
         self.player_id = player_id
 
+    def isSame(self, slot1: Slot, slot2: Slot):
+        slot1, slot2 = Katan.orderSlots(slot1, slot2)
+        return self.slot1 == slot1 and self.slot2 == slot2
+
 # 海岸线初始化数据
 class Shore:
     def __init__(self, id:int, ports:list):
@@ -270,6 +274,13 @@ class Katan:
         else:
             return None
 
+    def getRoad(self, slot1:Slot, slot2:Slot) -> Road:
+        for road in self.roads:
+            if road.isSame(slot1, slot2):
+                return road
+
+        return None
+
     def isSlotsAdjust(self, slot1:Slot, slot2:Slot) -> bool:
         slot1, slot2 = Katan.orderSlots(slot1, slot2)
         if slot1.position[1] == slot2.position[1]:
@@ -319,15 +330,11 @@ class Katan:
         else:
             connect = ignoreConnect
             for road in self.roads:
-                if road.player_id != player_id:
-                    continue
-                if road.slot1 == slot or road.slot2 == slot:
-                    connect = True
+                if road.player_id == player_id:
+                    if road.slot1 == slot or road.slot2 == slot:
+                        connect = True
 
-            hasNeighbor = False
-            for slotx in self.getNeighborSlots(slot):
-                if slotx.player_id != -1:
-                    hasNeighbor = True
+            hasNeighbor = self.hasNeighborBuilding(slot)
 
             if connect and not hasNeighbor and slot.build_settlement(player_id):
                 self.players[player_id].settlements = self.players[player_id].settlements - 1
@@ -336,6 +343,15 @@ class Katan:
             else:
                 return None
 
+    def getSettlements(self, player_id: int) -> list[Slot]:
+        settlements = []
+        for row in self.slots:
+            for slot in row:
+                if slot.player_id == player_id and slot.vp == 1:
+                    settlements.append(slot)
+
+        return settlements
+    
     def setCity(self, player_id:int, slot:Slot) -> Slot:
         if self.players[player_id].cities == 0:
             # 城市达到上限
@@ -349,6 +365,15 @@ class Katan:
             else:
                 return None
 
+    def getCities(self, player_id: int) -> list[Slot]:
+        cities = []
+        for row in self.slots:
+            for slot in row:
+                if slot.player_id == player_id and slot.vp == 2:
+                    cities.append(slot)
+
+        return cities
+    
     def giveResource(self, player_id:int, resource:ResourceCard, source_player_id:int = -1) -> bool:
         if resource == None:
             return False
@@ -367,6 +392,12 @@ class Katan:
         self.robber_location.set_robber(False)
         self.robber_location = terrian_slot
         self.robber_location.set_robber(True)
+
+    def hasNeighborBuilding(self, slot:Slot) -> bool:
+        for slotx in self.getNeighborSlots(slot):
+            if slotx.player_id != -1:
+                return True
+        return False
 
     def getNeighborSlots(self, slot:Slot) -> list[Slot]:
         neighbors = []

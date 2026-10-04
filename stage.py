@@ -142,21 +142,27 @@ class InitialSelectSettlementRound2Stage(Stage):
     def choose(self, input: list) -> tuple[bool, list]:
         if self.substage == self.Substage.SETTLEMENT:
             if len(input) != 1:
-                raise ValueError("InitialSelectSettlementRound1Stage只能选一个")
+                raise ValueError("InitialSelectSettlementRound2Stage只能选一个")
 
             slot = input[0]
             if self.katan.setSettlement(self.player_id, slot, True):
                 self.slot = slot
                 neighborsTerrians = self.katan.getSlotNeighborTerrianSlots(slot)
+                animations = []
+                delay_frame = 3
+                end_x, end_y, _, _ = self.katan.players[slot.player_id].pannel_pos.move(100, 75)
                 for terrian in neighborsTerrians:
-                    self.katan.giveResource(self.player_id, terrian.terrian.resource)
+                    if self.katan.giveResource(self.player_id, terrian.terrian.resource):
+                        animations.append(animation.ResourceCardAnimation(terrian.terrian.resource, self.gameui.getHexCenter(terrian.position[0], terrian.position[1]), (end_x, end_y), self.gameui, delay = delay_frame))
+                        delay_frame += 3
                 self.substage = self.Substage.ROAD
-                return True, [animation.BuildSettlementAnimation(self.player_id, self.slot, self.gameui)]
+                animations.append(animation.BuildSettlementAnimation(self.player_id, self.slot, self.gameui))
+                return True, animations
             else:
                 return False, None
         elif self.substage == self.Substage.ROAD:
             if len(input) != 1:
-                raise ValueError("InitialSelectSettlementRound1Stage只能选一个")
+                raise ValueError("InitialSelectSettlementRound2Stage只能选一个")
 
             road = self.katan.setRoad(self.player_id, input[0][0], input[0][1])
             if road:
@@ -169,7 +175,7 @@ class InitialSelectSettlementRound2Stage(Stage):
 
     def nextStage(self) -> Stage:
         if (self.substage != self.Substage.END):
-            raise RuntimeError("InitialSelectSettlementRound1Stage还没结束时无法进入下个阶段")
+            raise RuntimeError("InitialSelectSettlementRound2Stage还没结束时无法进入下个阶段")
 
         if self.player_id > 0:
             return InitialSelectSettlementRound2Stage(self.gameui, self.player_id - 1)
@@ -358,7 +364,8 @@ class MainStage(Stage):
         TRADE_WITH_BANK_2 = 6
         TRADE_WITH_PLAYER = 7
         TRADE_WITH_PLAYER_2 = 8
-        END = 9
+        USE_DEV_CARD = 9
+        END = 10
 
     def __init__(self, gameui: ui.GameUi, player_id: int, last_stage: Stage = None):
         self.gameui = gameui
@@ -369,18 +376,30 @@ class MainStage(Stage):
 
     def options(self) -> tuple[OptionType, list]:
         if self.substage == self.Substage.WAITING:
-            return OptionType.MAIN_STEP, [self.Substage.BUILD_DEV_CARD, self.Substage.BUILD_ROAD, self.Substage.BUILD_SETTLEMENT, self.Substage.BUILD_CITY, self.Substage.TRADE_WITH_BANK, self.Substage.TRADE_WITH_PLAYER, self.Substage.END]
+            return OptionType.MAIN_STEP, [self.Substage.BUILD_DEV_CARD, self.Substage.BUILD_ROAD, self.Substage.BUILD_SETTLEMENT, self.Substage.BUILD_CITY, self.Substage.TRADE_WITH_BANK, self.Substage.TRADE_WITH_PLAYER, self.Substage.USE_DEV_CARD, self.Substage.END]
         elif self.substage == self.Substage.BUILD_DEV_CARD:
             raise RuntimeError("BUILD_DEV_CARD没有options")
         elif self.Substage == self.Substage.BUILD_ROAD:
-            #TODO 找到所有可以build的road，没有时返回WAITING stage
-            pass
+            roads = self.getBuildableRoads()
+            if len(roads) == 0:
+                self.substage = self.Substage.WAITING
+                return self.options
+            else:
+                return OptionType.ROAD, roads
         elif self.substage == self.Substage.BUILD_SETTLEMENT:
-            #TODO 找到所有可以build的settlement，没有时返回WAITING stage
-            pass
+            settlements = self.getBuilableSettlements()
+            if len(settlements) == 0:
+                self.substage = self.Substage.WAITING
+                return self.options
+            else:
+                return OptionType.SLOT, settlements
         elif self.substage == self.Substage.BUILD_CITY:
-            #TODO 找到所有可以build的city，没有时返回WAITING stage
-            pass
+            cities = self.katan.getSettlements(self.player_id)
+            if (len(cities) == 0):
+                self.substage = self.Substage.WAITING
+                return self.options
+            else:
+                return OptionType.SLOT, cities
         elif self.substage == self.Substage.TRADE_WITH_BANK:
             # TODO 选择和bank交易的资源卡牌
             pass
@@ -393,5 +412,105 @@ class MainStage(Stage):
         elif self.substage == self.Substage.TRADE_WITH_PLAYER_2:
             # TODO 选择需要的资源卡牌
             pass
+        elif self.substage == self.Substage.USE_DEV_CARD:
+            # TODO 选择使用的卡牌
+            pass
+        elif self.substage == self.Substage.END:
+            return OptionType.NONE, None
         else:
             raise RuntimeError(f"{self.substage.name}没有options")
+
+    def choose(self, input: list) -> tuple[bool, list]:
+        if self.substage == self.Substage.WAITING:
+            match input[0]:
+                case self.Substage.BUILD_DEV_CARD:
+                    pass #TODO 处理dev card抽取
+                case self.Substage.BUILD_ROAD | self.Substage.BUILD_CITY | self.Substage.BUILD_SETTLEMENT:
+                    self.substage = input[0]
+                #TODO 处理其它选项
+                case _:
+                    raise RuntimeError(f"未知选项{input[0]}")
+        elif self.substage == self.Substage.BUILD_ROAD:
+            if len(input) == 0:
+                self.substage = self.Substage.WAITING
+                return True, []
+
+            road = self.katan.setRoad(self.player_id, input[0][0], input[0][1])
+            if road == None:
+                return False, None
+            else:
+                return True, [animation.BuildRoadAnimation(self.player_id, road, self.gameui)]
+        elif self.substage == self.Substage.BUILD_SETTLEMENT:
+            if len(input) == 0:
+                self.substage = self.Substage.WAITING
+                return True, []
+
+            settlement = self.katan.setSettlement(self.player_id, input[0])
+            if settlement == None:
+                return False, None
+            else:
+                return True, [animation.BuildSettlementAnimation(self.player_id, settlement, self.gameui)]
+        elif self.substage == self.Substage.BUILD_CITY:
+            if len(input) == 0:
+                self.substage = self.Substage.WAITING
+                return True, []
+                
+            city = self.katan.setCity(self.player_id, input[0])
+            if city == None:
+                return False, None
+            else:
+                return True, [animation.BuildCityAnimation(self.player_id, city, self.gameui)]
+        else:#TODO 处理其它的阶段
+            pass
+
+            
+    def nextStage(self) -> Stage:
+        if self.substage != self.Substage.END:
+            return self
+
+        next_player_id = self.player_id + 1
+        if next_player_id < len(self.gameui.katan.players):
+            return ProductionStage(self.gameui, next_player_id)
+        else:
+            return ProductionStage(self.gameui, 0)
+
+    def getBuildableRoads(self) -> list[tuple[game.Slot, game.Slot]]:
+        anchors = set()
+        result = set()
+
+        for row in self.katan.slots:
+            for slot in row:
+                if slot.player_id == self.player_id:
+                    anchors.add(slot)
+
+        for road in self.katan.roads:
+            if road.player_id == self.player_id:
+                if road.slot1.player_id == -1 or road.slot1.player_id == self.player_id:
+                    anchors.add(road.slot1)
+                if road.slot2.player_id == -1 or road.slot2.player_id == self.player_id:
+                    anchors.add(road.slot2)
+
+        for anchor in anchors:
+            for neighbor in self.katan.getNeighborSlots(anchor):
+                slot1, slot2 = game.Katan.orderSlots(anchor, neighbor)
+                key = (slot1, slot2)
+                if self.katan.getRoad(slot1, slot2) is not None:
+                    continue
+                result.add(key)
+
+        return list(result)
+
+    def getBuilableSettlements(self) -> list[game.Slot]:
+        result = set()
+        for road in self.katan.roads:
+            if road.player_id == self.player_id:
+                if road.slot1.player_id == -1 and not self.katan.hasNeighborBuilding(road.slot1):
+                    result.add(road.slot1)
+                if road.slot2.player_id == -1 and not self.katan.hasNeighborBuilding(road.slot2):
+                    result.add(road.slot2)
+
+        return list(result)
+
+
+        
+        

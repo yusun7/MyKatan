@@ -27,6 +27,9 @@ class GameControl:
                     running = False
                 elif event.type == pygame.MOUSEBUTTONDOWN:
                     self.handleOptionEvent(event)
+                elif event.type == pygame.WINDOWRESTORED:
+                    self.hasUpdate = True
+                    self.updateAll = True
       
             # 更新动画
             if len(self.animations) != 0:
@@ -42,6 +45,12 @@ class GameControl:
             # 渲染用户交互界面
             if self.option_ui != None:
                 self.option_ui.render()
+
+            # 渲染手卡交互界面
+            for score_board in self.gameui.score_boards:
+                score_board.render()
+                if self.option_ui != score_board.resource_card_pannel:
+                    score_board.resource_card_pannel.render()
 
             # 更新全部场景
             if self.hasUpdate:
@@ -77,20 +86,28 @@ class GameControl:
         elif option_type == stage.OptionType.TERRIAN:
             self.option_ui = player_ui.SelectTerrianButtons(self.current_stage.player_id, self.gameui, options, self.current_stage)
         elif option_type == stage.OptionType.RESOURCE_CARD_IN_HAND:
-            self.option_ui = player_ui.SelectDiscardPlayerResourceCard(self.current_stage.player_id, self.gameui, self.current_stage)
+            if isinstance(self.current_stage, stage.DiscardResourceStage):
+                player_id = self.current_stage.player_id
+                discard_cards_num = len(self.katan.players[player_id].resource_cards) // 2
+                self.gameui.score_boards[player_id].resource_card_pannel.selectResourceCard(discard_cards_num, f"Discard {discard_cards_num} resource cards", self.current_stage)
+                self.option_ui = self.gameui.score_boards[player_id].resource_card_pannel
         elif option_type == stage.OptionType.PLAYER:
             self.option_ui = player_ui.SelectPlayerButton(self.current_stage.player_id, self.gameui, options, self.current_stage)
         else:
             raise RuntimeError(f"未实现的玩家选项界面：{option_type.name}")
 
     def handleOptionEvent(self, event):
-        #TODO 需要分辨时左键还是右键点击
         if self.option_ui:
             success, animations = self.option_ui.mouseDownEvent(event)
             if success:
                 self.animations.extend(animations)
                 self.option_type = stage.OptionType.NONE
                 self.option_ui = None
+
+        for score_board in self.gameui.score_boards:
+            score_board.mouseDownEvent(event)
+            if score_board.resource_card_pannel.active and score_board.resource_card_pannel != self.option_ui:
+                score_board.resource_card_pannel.mouseDownEvent(event)
 
 
 def main():

@@ -4,7 +4,6 @@ import random
 import stage
 import ui
 
-
 #用户交互界面
 class PlayerUi:
     def __init__(self):
@@ -16,6 +15,73 @@ class PlayerUi:
     def mouseDownEvent(self, event) -> tuple[bool, list]:
         raise NotImplementedError("子类必须实现mouseDownEvent")
 
+class ScoreBoard(PlayerUi):
+    def __init__(self, player_id: int, gameui:ui.GameUi, position: pygame.Rect):
+        self.player_id = player_id
+        self.player = gameui.katan.players[player_id]
+        self.gameui = gameui
+        self.pannel_pos = position
+        self.player.pannel_pos = position
+        self.resource_rect = None
+        self.dev_rect = None
+        self.resource_card_pannel = SelectPlayerResourceCards(self.player_id, self.gameui)
+        self.dev_card_pannel = None
+
+        self.need_update = True
+        self.resource_rect_hover = False
+        self.dev_rect_hover = False
+        
+    def render(self):
+        hover_color = (30, 200, 30)
+        mouse_pos = pygame.mouse.get_pos()
+
+        if self.need_update:
+            pygame.draw.rect(self.gameui.screen, self.player.color, self.pannel_pos, 0, 10)
+            pygame.draw.rect(self.gameui.screen, (0,0,0), self.pannel_pos, 1, 10)
+            font = pygame.font.Font(None, 30)
+            player_name = font.render(f"Player{self.player_id}     Score: {self.player.getScore()}", False, (0,0,0))
+            name_rect = self.pannel_pos.move(5, 5)
+            self.gameui.screen.blit(player_name, name_rect)
+            self.gameui.addRenderBoxes([name_rect])
+
+        font = pygame.font.Font(None, 20)
+        # 渲染资源卡按钮
+        if self.need_update or (self.resource_rect and self.resource_rect_hover != self.resource_rect.collidepoint(mouse_pos)):
+            hitbox = self.pannel_pos.move(0, -25)
+            button = font.render(f"Resource Cards: {len(self.player.resource_cards)}", False, (0,0,0))
+            button_rect = button.get_rect(center=hitbox.center)
+            bg_rect = button_rect.inflate(40, 20)
+            self.resource_rect_hover = bg_rect.collidepoint(mouse_pos)
+            pygame.draw.rect(self.gameui.screen, hover_color if self.resource_rect_hover else self.getButtonColor(30), bg_rect, border_radius = 10)
+            self.gameui.screen.blit(button, button_rect)
+            self.gameui.addRenderBoxes([bg_rect])
+            self.resource_rect = bg_rect
+
+        # 渲染开发卡按钮
+        if self.need_update or (self.dev_rect and self.dev_rect_hover != self.dev_rect.collidepoint(mouse_pos)):
+            hitbox = self.pannel_pos.move(0, 15)
+            button = font.render(f"Development Cards: {len(self.player.development_cards)}", False, (0,0,0))
+            button_rect = button.get_rect(center=hitbox.center)
+            bg_rect = button_rect.inflate(40, 20)
+            self.dev_rect_hover = bg_rect.collidepoint(mouse_pos)
+            pygame.draw.rect(self.gameui.screen, hover_color if self.dev_rect_hover else self.getButtonColor(50), bg_rect, border_radius = 10)
+            self.gameui.screen.blit(button, button_rect)
+            self.gameui.addRenderBoxes([bg_rect])
+            self.dev_rect = bg_rect
+
+        self.need_update = False
+
+    def forceRender(self):
+        self.need_update = True
+        self.render()
+
+    def mouseDownEvent(self, event) -> tuple[bool, list]:
+        if self.resource_rect and not self.resource_card_pannel.active and self.resource_rect.collidepoint(event.pos):
+            self.resource_card_pannel.toggleActive()
+        
+    def getButtonColor(self, offset: int = 10) -> tuple[int, int, int]:
+        return tuple(max(0, x - offset) for x in self.player.color)
+        
 class SelectSlotButtons(PlayerUi):
     def __init__(self, player_id: int, game_ui: ui.GameUi, slots: list[game.Slot], stage: stage.Stage):
         self.player = game_ui.katan.players[player_id]
@@ -224,13 +290,15 @@ class SelectPlayerButton(PlayerUi):
 
         return False, None
 
-class SelectDiscardPlayerResourceCard(PlayerUi):
-    def __init__(self, player_id: int, game_ui: ui.GameUi, stage: stage.Stage):
+
+class SelectPlayerResourceCards(PlayerUi):
+    def __init__(self, player_id: int, game_ui: ui.GameUi):
         self.player_id = player_id
         self.player = game_ui.katan.players[player_id]
         self.gameui = game_ui
-        self.num_card = len(self.player.resource_cards) // 2
-        self.stage = stage
+        self.num_card = 0 # 最大可以选中卡牌数
+        self.stage = None
+        self.active = False
         self.selected_card_indexes = []
         self.backup_rects = [] # 被按钮遮盖部分的位置
         self.card_width = 90
@@ -240,9 +308,22 @@ class SelectDiscardPlayerResourceCard(PlayerUi):
         x, y, _, _ = self.player.pannel_pos.move(100, 75)
         self.start_pos = (x, y)
         self.button_rect = None
-
+        self.tip_text = None
 
     def render(self):
+        # print(f"player: {self.player_id}, num_card: {self.num_card}, selected_cards_num: {len(self.selected_card_indexes)}, string: {self.tip_text}")
+
+        for rect in self.backup_rects:
+            self.gameui.ui_screen.fill((0,0,0,0), rect)
+            self.gameui.addUiRenderBoxes([rect])
+        self.backup_rects = []
+
+        if not self.active:
+            if self.button_rect:
+                self.gameui.ui_screen.fill((0,0,0,0), self.button_rect)
+                self.gameui.addUiRenderBoxes([self.button_rect])
+            return 
+
         color = (255,255,255)
         hover_color = (30, 200, 30)
         selected_color = (100, 255, 100)
@@ -250,10 +331,6 @@ class SelectDiscardPlayerResourceCard(PlayerUi):
 
         if self.frame <= self.duration:
             self.frame += 1
-        for rect in self.backup_rects:
-            self.gameui.ui_screen.fill((0,0,0,0), rect)
-            self.gameui.addUiRenderBoxes([rect])
-        self.backup_rects = []
 
         # 渲染资源手牌 
         num_resources = len(self.player.resource_cards)
@@ -289,26 +366,33 @@ class SelectDiscardPlayerResourceCard(PlayerUi):
             pygame.draw.rect(self.gameui.ui_screen, hover_color, last_rect[1], 5, 5)
 
         # 渲染提示文字
-        font = pygame.font.Font(None, 30)
-        tip_text = font.render(f"Discard {self.num_card} resource cards", False, (255,255,255), self.player.color)
-        tip_rect = tip_text.get_rect(center=(self.gameui.screen_width / 2, self.gameui.screen_height / 2))
-        self.backup_rects.append(tip_rect)
-        self.gameui.ui_screen.blit(tip_text, tip_rect)
-        self.gameui.addUiRenderBoxes([tip_rect])
+        if self.tip_text:
+            font = pygame.font.Font(None, 30)
+            tip_text = font.render(self.tip_text, False, (255,255,255), self.player.color)
+            tip_rect = tip_text.get_rect(center=(self.gameui.screen_width / 2, self.gameui.screen_height / 2))
+            self.backup_rects.append(tip_rect)
+            self.gameui.ui_screen.blit(tip_text, tip_rect)
+            self.gameui.addUiRenderBoxes([tip_rect])
 
         # 渲染确认按钮
-        font = pygame.font.Font(None, 30)
-        ok_button = font.render("OK", False, (0,0,0))
-        button_rect = ok_button.get_rect(center=(self.gameui.screen_width / 2, self.gameui.screen_height / 2 + 50))
-        bg_rect = button_rect.inflate(40, 20)
-        if self.button_rect == None:
-            self.button_rect = bg_rect
-        pygame.draw.rect(self.gameui.ui_screen, hover_color if bg_rect.collidepoint(mouse_pos) else ui.color_over_time(color, self.player.color), bg_rect, border_radius = 20)
-        self.gameui.ui_screen.blit(ok_button, button_rect)
-        self.gameui.addUiRenderBoxes([bg_rect])
+        if self.tip_text:
+            font = pygame.font.Font(None, 30)
+            ok_button = font.render("OK", False, (0,0,0))
+            button_rect = ok_button.get_rect(center=(self.gameui.screen_width / 2, self.gameui.screen_height / 2 + 50))
+            bg_rect = button_rect.inflate(40, 20)
+            if self.button_rect == None:
+                self.button_rect = bg_rect
+            pygame.draw.rect(self.gameui.ui_screen, hover_color if bg_rect.collidepoint(mouse_pos) else ui.color_over_time(color, self.player.color), bg_rect, border_radius = 20)
+            self.gameui.ui_screen.blit(ok_button, button_rect)
+            self.gameui.addUiRenderBoxes([bg_rect])
 
     def mouseDownEvent(self, event) -> tuple[bool, list]:
-        if self.frame <= self.duration:
+        if not self.active:
+            return False, None
+
+        # 如果点击的右键，隐藏这个界面
+        if event.button == 3:
+            self.toggleActive()
             return False, None
 
         # 如果点在牌上
@@ -321,13 +405,14 @@ class SelectDiscardPlayerResourceCard(PlayerUi):
             if rect.collidepoint(event.pos):
                 select_card_index = i
 
+        print(f"select: {select_card_index}")
         if select_card_index in self.selected_card_indexes:
             self.selected_card_indexes.remove(select_card_index)
         elif select_card_index != -1 and len(self.selected_card_indexes) < self.num_card:
             self.selected_card_indexes.append(select_card_index)
 
-        # 如果点在确认按钮上
-        if self.button_rect.collidepoint(event.pos):
+        # 如果确认按钮存在并点在确认按钮上
+        if self.tip_text and self.button_rect.collidepoint(event.pos):
             if len(self.selected_card_indexes) == self.num_card:
                 resource_cards = []
                 for card_index in self.selected_card_indexes:
@@ -342,9 +427,30 @@ class SelectDiscardPlayerResourceCard(PlayerUi):
                     if self.button_rect != None:
                         self.gameui.addUiRenderBoxes([self.button_rect])
                         self.gameui.ui_screen.fill((0,0,0,0), self.button_rect) 
+
+                    self.tip_text = None
+                    self.stage = None
+                    self.num_card = 0
+                    self.selected_card_indexes.clear()
+                    self.toggleActive()
+
                     return True, animations
 
         return False, None
+
+    def toggleActive(self):
+        if self.active:
+            self.active = False
+            self.frame = 0
+        else:
+            self.active = True
+
+    def selectResourceCard(self, num_card: int, tip_text: str, stage: stage.Stage):
+        self.num_card = num_card
+        self.stage = stage
+        self.tip_text = tip_text
+        if not self.active:
+            self.toggleActive()
 
     def getCardAnimaionPos(self, resource_count: int, resource_index: int) -> tuple[float, float]:
         """
@@ -380,14 +486,14 @@ class SelectDiscardPlayerResourceCard(PlayerUi):
         total_ideal = card_gap * (resource_count - 1)
 
         # 卡片少 → 完全展开；卡片多 → 压缩间距（允许重叠）
-        max_spred = 800
+        max_spred = 600
         if total_ideal > max_spred:
             card_gap = (max_spred - self.card_width) / (resource_count - 1)
 
         # 整体居中
         total_width = card_gap * (resource_count - 1) + self.card_width
-        start_x = self.gameui.screen_width / 2 - total_width / 2
+        start_x = self.gameui.screen_width / 2 - total_width / 2 + card_gap
 
         x = start_x + resource_index * card_gap
-        y = self.gameui.screen_height / 4 * 3      # 展开后的垂直位置（屏幕中间偏下）
+        y = self.gameui.screen_height / 5 * 4      # 展开后的垂直位置（屏幕中间偏下）
         return (x, y)

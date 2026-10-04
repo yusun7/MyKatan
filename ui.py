@@ -36,19 +36,30 @@ class GameUi:
         self.ui_render_boxes = []
         self.dices = [1, 1]
         self.action_player = 0
+        self.score_boards = self.initScoreBoards()
+
+    def initScoreBoards(self) -> list:
+        import player_ui
+        pannelPositions = [pygame.Rect(5, 5, 200, 150),
+                      pygame.Rect(self.screen_width - 205, 5, 200, 150),
+                      pygame.Rect(self.screen_width - 205, self.screen_height - 155, 200, 150),
+                      pygame.Rect(5, self.screen_height - 155, 200, 150)]
+        player_pos = 3
+        score_boards = []
+        for i, _ in enumerate(self.katan.players):
+            score_boards.append(player_ui.ScoreBoard(i, self, pannelPositions[(i + player_pos) % 4]))
+
+        return score_boards
 
     def update(self, everything = False):
         if everything:
             self.main_screen.blit(self.screen, (0,0))
             pygame.display.flip()
         else:
+            self.render_boxes.extend(self.ui_render_boxes)
             for rect in self.render_boxes:
                 self.main_screen.blit(self.screen, rect, rect)
-
-            for rect in self.ui_render_boxes:
-                self.main_screen.blit(self.screen, rect, rect)
                 self.main_screen.blit(self.ui_screen, rect, rect)
-                self.render_boxes.append(rect)
 
             if len(self.render_boxes) > 0:
                 pygame.display.update(self.render_boxes)
@@ -180,26 +191,8 @@ class GameUi:
                     self.screen.blit(img, rect)
 
     def renderPlayerPannel(self):
-        pannelPositions = [pygame.Rect(5, 5, 200, 150),
-                      pygame.Rect(self.screen_width - 205, 5, 200, 150),
-                      pygame.Rect(self.screen_width - 205, self.screen_height - 155, 200, 150),
-                      pygame.Rect(5, self.screen_height - 155, 200, 150)]
-        player_pos = 3
-        for i, player in enumerate(self.katan.players):
-            pannel_pos = pannelPositions[(i + player_pos) % 4]
-            player.pannel_pos = pannel_pos
-            pygame.draw.rect(self.screen, player.color, pannel_pos, 0, 10)
-            pygame.draw.rect(self.screen, (0,0,0), pannel_pos, 1, 10)
-            font = pygame.font.Font(None, 30)
-            player_name = font.render(f"Player{i}     Score: {player.getScore()}", False, (0,0,0))
-            self.screen.blit(player_name, pannel_pos.move(5, 5))
-            row1 = font.render(f"Wood: {player.getNumWood()}    Brick: {player.getNumBrick()}", False, (0,0,0))
-            row2 = font.render(f"Wool: {player.getNumWool()}    Wheat: {player.getNumWheat()}", False, (0,0,0))
-            row3 = font.render(f"Ore: {player.getNumOre()}", False, (0,0,0))
-            self.screen.blit(row1, pannel_pos.move(5, 30))
-            self.screen.blit(row2, pannel_pos.move(5, 50))
-            self.screen.blit(row3, pannel_pos.move(5, 70))
-        self.addRenderBoxes(pannelPositions)
+        for score_board in self.score_boards:
+            score_board.forceRender()
 
     def renderActionPlayerReminder(self, player_id: int):
         if player_id != self.action_player:
