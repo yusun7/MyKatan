@@ -74,6 +74,9 @@ class InitialSelectSettlementRound1Stage(Stage):
 
 
     def choose(self, input: list) -> tuple[bool, list[animation.Animation]]:
+        if len(input) == 0:
+            return False, None
+
         if self.substage == self.Substage.SETTLEMENT:
             if len(input) != 1:
                 raise ValueError("InitialSelectSettlementRound1Stage只能选一个")
@@ -89,7 +92,7 @@ class InitialSelectSettlementRound1Stage(Stage):
             if len(input) != 1:
                 raise ValueError("InitialSelectSettlementRound1Stage只能选一个")
 
-            road = self.katan.setRoad(self.player_id, input[0][0], input[0][1])
+            road = self.katan.setRoad(self.player_id, input[0][0], input[0][1], True)
             if road:
                 self.substage = self.Substage.END
                 return True, [animation.BuildRoadAnimation(self.player_id, road, self.gameui)]
@@ -140,6 +143,9 @@ class InitialSelectSettlementRound2Stage(Stage):
                 return OptionType.NONE, None
 
     def choose(self, input: list) -> tuple[bool, list]:
+        if len(input) == 0:
+            return False, None
+        
         if self.substage == self.Substage.SETTLEMENT:
             if len(input) != 1:
                 raise ValueError("InitialSelectSettlementRound2Stage只能选一个")
@@ -164,7 +170,7 @@ class InitialSelectSettlementRound2Stage(Stage):
             if len(input) != 1:
                 raise ValueError("InitialSelectSettlementRound2Stage只能选一个")
 
-            road = self.katan.setRoad(self.player_id, input[0][0], input[0][1])
+            road = self.katan.setRoad(self.player_id, input[0][0], input[0][1], True)
             if road:
                 self.substage = self.Substage.END
                 return True, [animation.BuildRoadAnimation(self.player_id, road, self.gameui)]
@@ -234,6 +240,9 @@ class ProductionStage(Stage):
             raise RuntimeError("ProductionStage不应该出现这种情况")
 
     def choose(self, input: list) -> tuple[bool, list]:
+        if len(input) == 0:
+            return False, None
+
         if self.substage == self.Substage.DEV_CARD:
             #TODO 处理打出的dev card
             return True, []
@@ -369,6 +378,7 @@ class MainStage(Stage):
 
     def __init__(self, gameui: ui.GameUi, player_id: int, last_stage: Stage = None):
         self.gameui = gameui
+        self.katan = gameui.katan
         self.player = gameui.katan.players[player_id]
         self.player_id = player_id
         self.last_stage = last_stage
@@ -376,7 +386,43 @@ class MainStage(Stage):
 
     def options(self) -> tuple[OptionType, list]:
         if self.substage == self.Substage.WAITING:
-            return OptionType.MAIN_STEP, [self.Substage.BUILD_DEV_CARD, self.Substage.BUILD_ROAD, self.Substage.BUILD_SETTLEMENT, self.Substage.BUILD_CITY, self.Substage.TRADE_WITH_BANK, self.Substage.TRADE_WITH_PLAYER, self.Substage.USE_DEV_CARD, self.Substage.END]
+            options = []
+            num_wood = 0
+            num_brick = 0
+            num_wheat = 0
+            num_wool = 0
+            num_ore = 0
+            for resource in self.player.resource_cards:
+                match resource:
+                    case game.ResourceCard.WOOD:
+                        num_wood += 1
+                    case game.ResourceCard.BRICK:
+                        num_brick += 1
+                    case game.ResourceCard.WHEAT:
+                        num_wheat += 1
+                    case game.ResourceCard.WOOL:
+                        num_wool += 1
+                    case game.ResourceCard.ORE:
+                        num_ore += 1
+                    case _:
+                        print(f"Unknown resource: {resource}")
+            buildable_settlement_num = len(self.getBuilableSettlements())
+            buildable_city_num = 5 - self.player.settlements
+            if num_wood > 0 and num_brick > 0 and num_wheat > 0 and num_wool > 0 and buildable_settlement_num > 0 and self.player.settlements > 0:
+                options.append(self.Substage.BUILD_SETTLEMENT)
+            if num_wool >=2 and num_ore >= 3 and buildable_city_num > 0:
+                options.append(self.Substage.BUILD_CITY)
+            if num_wool > 0 and num_wheat > 0 and num_ore > 0 and len(self.katan.development_cards) > 0:
+                options.append(self.Substage.BUILD_DEV_CARD)
+            if num_wood > 0 and num_brick > 0:
+                options.append(self.Substage.BUILD_ROAD)
+            if len(self.player.resource_cards) > 0:
+                options.append(self.Substage.TRADE_WITH_BANK)
+                options.append(self.Substage.TRADE_WITH_PLAYER)
+            if len(self.player.development_cards) > 0:
+                options.append(self.Substage.USE_DEV_CARD)
+            options.append(self.Substage.END)
+            return OptionType.MAIN_STEP, options
         elif self.substage == self.Substage.BUILD_DEV_CARD:
             raise RuntimeError("BUILD_DEV_CARD没有options")
         elif self.Substage == self.Substage.BUILD_ROAD:
@@ -421,12 +467,17 @@ class MainStage(Stage):
             raise RuntimeError(f"{self.substage.name}没有options")
 
     def choose(self, input: list) -> tuple[bool, list]:
+        if len(input) == 0:
+            self.substage = self.Substage.WAITING
+            return True, []
+
         if self.substage == self.Substage.WAITING:
             match input[0]:
                 case self.Substage.BUILD_DEV_CARD:
                     pass #TODO 处理dev card抽取
                 case self.Substage.BUILD_ROAD | self.Substage.BUILD_CITY | self.Substage.BUILD_SETTLEMENT:
                     self.substage = input[0]
+                    return True, []
                 #TODO 处理其它选项
                 case _:
                     raise RuntimeError(f"未知选项{input[0]}")
@@ -439,6 +490,7 @@ class MainStage(Stage):
             if road == None:
                 return False, None
             else:
+                self.substage = self.Substage.WAITING
                 return True, [animation.BuildRoadAnimation(self.player_id, road, self.gameui)]
         elif self.substage == self.Substage.BUILD_SETTLEMENT:
             if len(input) == 0:
@@ -449,6 +501,7 @@ class MainStage(Stage):
             if settlement == None:
                 return False, None
             else:
+                self.substage = self.Substage.WAITING
                 return True, [animation.BuildSettlementAnimation(self.player_id, settlement, self.gameui)]
         elif self.substage == self.Substage.BUILD_CITY:
             if len(input) == 0:
@@ -459,11 +512,11 @@ class MainStage(Stage):
             if city == None:
                 return False, None
             else:
+                self.substage = self.Substage.WAITING
                 return True, [animation.BuildCityAnimation(self.player_id, city, self.gameui)]
         else:#TODO 处理其它的阶段
             pass
 
-            
     def nextStage(self) -> Stage:
         if self.substage != self.Substage.END:
             return self

@@ -245,7 +245,24 @@ class Katan:
         self.development_cards.extend([DevelopmentCard.VICTORY_POINT] * 5)
 
     # 建造道路，建造成功时返回True，不然返回False
-    def setRoad(self, player_id:int, slot1:Slot, slot2:Slot) -> Road:
+    def setRoad(self, player_id:int, slot1:Slot, slot2:Slot, ignoreResource = False) -> Road:
+        num_wood = 0
+        num_brick = 0
+        for resource in self.players[player_id].resource_cards:
+            match resource:
+                case ResourceCard.WOOD:
+                    num_wood += 1
+                case ResourceCard.BRICK:
+                    num_brick += 1
+                case _:
+                    pass
+        if not ignoreResource and (num_wood == 0 or num_brick == 0):
+            # 资源不足
+            return None
+        elif self.players[player_id].roads == 0:
+            # 道路不足
+            return None
+
         slot1, slot2 = Katan.orderSlots(slot1, slot2)
 
         if not self.isSlotsAdjust(slot1, slot2):
@@ -270,6 +287,9 @@ class Katan:
             self.players[player_id].roads = self.players[player_id].roads - 1
             road = Road(player_id, slot1, slot2)
             self.roads.append(road)
+            if not ignoreResource:
+                self.players[player_id].resource_cards.remove(ResourceCard.WOOD)
+                self.players[player_id].resource_cards.remove(ResourceCard.BRICK)
             return road
         else:
             return None
@@ -324,7 +344,26 @@ class Katan:
             return slot2, slot1
 
     def setSettlement(self, player_id:int, slot:Slot, ignoreConnect = False) -> Slot:
-        if self.players[player_id].settlements == 0:
+        num_wood = 0
+        num_brick = 0
+        num_wheat = 0
+        num_wool = 0
+        for resource in self.players[player_id].resource_cards:
+            match resource:
+                case ResourceCard.WOOD:
+                    num_wood += 1
+                case ResourceCard.BRICK:
+                    num_brick += 1
+                case ResourceCard.WHEAT:
+                    num_wheat += 1
+                case ResourceCard.WOOL:
+                    num_wool += 1
+                case _:
+                    pass
+        if not ignoreConnect and (num_wood == 0 or num_brick == 0 or num_wheat == 0 or num_wool == 0):
+            # 资源不足
+            return None
+        elif self.players[player_id].settlements == 0:
             # 聚居地达到上限
             return None
         else:
@@ -339,6 +378,11 @@ class Katan:
             if connect and not hasNeighbor and slot.build_settlement(player_id):
                 self.players[player_id].settlements = self.players[player_id].settlements - 1
                 self.players[player_id].vp = self.players[player_id].vp + 1
+                if not ignoreConnect:
+                    self.players[player_id].resource_cards.remove(ResourceCard.WOOD)
+                    self.players[player_id].resource_cards.remove(ResourceCard.BRICK)
+                    self.players[player_id].resource_cards.remove(ResourceCard.WHEAT)
+                    self.players[player_id].resource_cards.remove(ResourceCard.WOOL)
                 return slot
             else:
                 return None
@@ -353,7 +397,21 @@ class Katan:
         return settlements
     
     def setCity(self, player_id:int, slot:Slot) -> Slot:
-        if self.players[player_id].cities == 0:
+        num_wheat = 0
+        num_ore = 0
+        for resource in self.players[player_id].resource_cards:
+            match resource:
+                case ResourceCard.WHEAT:
+                    num_wheat += 1
+                case ResourceCard.ORE:
+                    num_ore += 1
+                case _:
+                    pass
+
+        if num_wheat < 2 or num_ore < 3:
+            # 资源不足
+            return None 
+        elif self.players[player_id].cities == 0:
             # 城市达到上限
             return None
         else:
@@ -361,7 +419,12 @@ class Katan:
                 self.players[player_id].cities = self.players[player_id].cities - 1
                 self.players[player_id].settlements = self.players[player_id].settlements + 1
                 self.players[player_id].vp = self.players[player_id].vp + 1
-                return Slot
+                self.players[player_id].resource_cards.remove(ResourceCard.WHEAT)
+                self.players[player_id].resource_cards.remove(ResourceCard.WHEAT)
+                self.players[player_id].resource_cards.remove(ResourceCard.ORE)
+                self.players[player_id].resource_cards.remove(ResourceCard.ORE)
+                self.players[player_id].resource_cards.remove(ResourceCard.ORE)
+                return slot
             else:
                 return None
 
@@ -458,7 +521,7 @@ class Katan:
         y = slot.position[1]
         #上方地块
         if y > 0 and y < 3:
-            if x % 2 == 0 and x // 2 > 0 and x // 2 < len(self.board[y - 1]):
+            if x % 2 == 0 and x // 2 > 0 and x // 2 <= len(self.board[y - 1]):
                 neighbors.append(self.board[y - 1][x // 2 - 1])
             elif x % 2 == 1:
                 #左上方
@@ -490,7 +553,7 @@ class Katan:
             elif x % 2 == 1:
                 neighbors.append(self.board[y][x // 2])
         elif y < 5:
-            if x % 2 == 0 and x // 2 > 0 and x // 2 < len(self.board[y]):
+            if x % 2 == 0 and x // 2 > 0 and x // 2 <= len(self.board[y]):
                 neighbors.append(self.board[y][x // 2 - 1])
             elif x % 2 == 1:
                 #左下方

@@ -16,7 +16,12 @@ class GameControl:
         self.animations = []
 
         # test
-        self.katan.players[0].resource_cards.extend([game.ResourceCard.BRICK for _ in range(12)])
+        self.katan.players[0].resource_cards.extend([game.ResourceCard.BRICK for _ in range(4)])
+        self.katan.players[0].resource_cards.extend([game.ResourceCard.WOOD for _ in range(4)])
+        self.katan.players[0].resource_cards.extend([game.ResourceCard.WOOL for _ in range(3)])
+        self.katan.players[0].resource_cards.extend([game.ResourceCard.WHEAT for _ in range(3)])
+        self.katan.players[0].resource_cards.extend([game.ResourceCard.ORE for _ in range(3)])
+
 
     def run(self):
         running = True
@@ -31,6 +36,12 @@ class GameControl:
                     self.hasUpdate = True
                     self.updateAll = True
       
+            # 更新全部场景
+            if self.hasUpdate:
+                self.gameui.render()
+                if hasattr(self.option_ui, "forceRender"):
+                    self.option_ui.forceRender()
+
             # 更新动画
             if len(self.animations) != 0:
                 for i in range(len(self.animations) - 1, -1, -1):
@@ -52,11 +63,6 @@ class GameControl:
                 if self.option_ui != score_board.resource_card_pannel:
                     score_board.resource_card_pannel.render()
 
-            # 更新全部场景
-            if self.hasUpdate:
-                self.gameui.render()
-
-
             # 没动画时，尝试进入下一个阶段
             if self.option_type == stage.OptionType.NONE and len(self.animations) == 0:
                 self.next()
@@ -75,6 +81,8 @@ class GameControl:
         if option_type == stage.OptionType.NONE:
             self.current_stage = self.current_stage.nextStage()
             return
+
+        print(f"Current stage: {type(self.current_stage).__name__}, substage: {self.current_stage.substage}, player: {self.current_stage.player_id}")
         
         self.option_type = option_type
         if option_type == stage.OptionType.SLOT:
@@ -93,6 +101,8 @@ class GameControl:
                 self.option_ui = self.gameui.score_boards[player_id].resource_card_pannel
         elif option_type == stage.OptionType.PLAYER:
             self.option_ui = player_ui.SelectPlayerButton(self.current_stage.player_id, self.gameui, options, self.current_stage)
+        elif option_type == stage.OptionType.MAIN_STEP:
+            self.option_ui = player_ui.MainStageUi(self.current_stage.player_id, self.gameui, options, self.current_stage)
         else:
             raise RuntimeError(f"未实现的玩家选项界面：{option_type.name}")
 

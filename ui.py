@@ -31,9 +31,9 @@ class GameUi:
         self.hex_height = 120
         self.main_screen = pygame.display.set_mode((self.screen_width, self.screen_height))
         self.screen = pygame.Surface((self.screen_width, self.screen_height))
-        self.render_boxes = []
+        self.board_screen = pygame.Surface((self.screen_width, self.screen_height), pygame.SRCALPHA)
         self.ui_screen = pygame.Surface((self.screen_width, self.screen_height), pygame.SRCALPHA)
-        self.ui_render_boxes = []
+        self.render_boxes = []
         self.dices = [1, 1]
         self.action_player = 0
         self.score_boards = self.initScoreBoards()
@@ -56,16 +56,15 @@ class GameUi:
             self.main_screen.blit(self.screen, (0,0))
             pygame.display.flip()
         else:
-            self.render_boxes.extend(self.ui_render_boxes)
             for rect in self.render_boxes:
                 self.main_screen.blit(self.screen, rect, rect)
+                self.main_screen.blit(self.board_screen, rect, rect)
                 self.main_screen.blit(self.ui_screen, rect, rect)
 
             if len(self.render_boxes) > 0:
                 pygame.display.update(self.render_boxes)
 
         self.render_boxes.clear()
-        self.ui_render_boxes.clear()
 
     def render(self):
         self.screen.fill((240, 214, 155))
@@ -170,7 +169,7 @@ class GameUi:
             p1 = self.getSlotPos(road.slot1.position[0], road.slot1.position[1])
             p2 = self.getSlotPos(road.slot2.position[0], road.slot2.position[1])
             self.addRenderBoxes([rect_from_points(p1, p2)])
-            pygame.draw.line(self.screen, color, p1, p2, 10)
+            pygame.draw.line(self.board_screen, color, p1, p2, 10)
 
     def renderSlots(self):
         for i, row in enumerate(self.katan.slots):
@@ -188,7 +187,7 @@ class GameUi:
                     rect = img.get_rect()
                     rect.center = (self.getSlotPos(j, i))
                     self.addRenderBoxes([rect])
-                    self.screen.blit(img, rect)
+                    self.board_screen.blit(img, rect)
 
     def renderPlayerPannel(self):
         for score_board in self.score_boards:
@@ -221,9 +220,6 @@ class GameUi:
     def addRenderBoxes(self, render_boxes: list):
         self.render_boxes.extend(render_boxes)
 
-    def addUiRenderBoxes(self, render_boxes: list):
-        self.ui_render_boxes.extend(render_boxes)
-
     def getTerrianImg(self, terrian:game.Terrian):
         img = pygame.image.load(terrian.image_path).convert_alpha()
         img = pygame.transform.smoothscale(img, (self.hex_width, self.hex_height))
@@ -254,20 +250,3 @@ class GameUi:
             else:
                 return  hex_x_pos - 0.5 * self.hex_width, hex_y_pos + 0.5 * self.hex_height
 
-# katan = game.Katan()
-# gameui = GameUi(katan)
-
-# running = True
-# s = katan.slots[4][3]
-# s.build_settlement(1)
-# slots = katan.getSlotNeighborTerrianSlots(s)
-# for slot in slots:
-#     print(slot.position)
-
-# gameui.render()
-# while running:
-#     for event in pygame.event.get():
-#         if event.type == pygame.QUIT:
-#             running = False
-
-#     gameui.update(True)

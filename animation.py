@@ -41,18 +41,16 @@ class BuildSettlementAnimation(Animation):
         self.end_pos = gameui.getSlotPos(slot.position[0], slot.position[1])
         self.start_pos = (self.end_pos[0], self.end_pos[1] - 30)
         self.backup_rect = None # 被动画遮盖部分的位置
-        self.backup_image = None # 被动画遮盖部分的图像
 
     def preupdate(self):
         if self.backup_rect != None:
             self.gameui.addRenderBoxes([self.backup_rect])
-            self.gameui.screen.blit(self.backup_image, self.backup_rect)
+            self.gameui.board_screen.fill((0,0,0,0), self.backup_rect) 
 
     def update(self):
         if not self.active:
             return
 
-        self.frame += 1
         if self.frame >= self.duration:
             self.active = False
 
@@ -66,13 +64,15 @@ class BuildSettlementAnimation(Animation):
             rect.center = (current_pos[0], current_pos[1])
             # 保存被覆盖的图像
             self.backup_rect = rect.inflate(5, 5)
-            self.backup_image = self.gameui.screen.subsurface(self.backup_rect).copy()
             # 更新动画
-            self.gameui.screen.blit(img, rect)
+            self.gameui.board_screen.blit(img, rect)
             self.gameui.addRenderBoxes([rect])
         else:
+            self.gameui.renderRoads()
             self.gameui.renderSlots()
+            self.gameui.renderRobber()
             self.gameui.renderPlayerPannel()
+        self.frame += 1
 
     def isDone(self) -> bool:
         return not self.active
@@ -89,18 +89,16 @@ class BuildCityAnimation(Animation):
         self.slot_pos = gameui.getSlotPos(slot.position[0], slot.position[1])
         self.target_pos = (self.slot_pos[0], self.slot_pos[1] - 30)
         self.backup_rect = None # 被动画遮盖部分的位置
-        self.backup_image = None # 被动画遮盖部分的图像
 
     def preupdate(self):
         if self.backup_rect != None:
             self.gameui.addRenderBoxes([self.backup_rect])
-            self.gameui.screen.blit(self.backup_image, self.backup_rect)
+            self.gameui.board_screen.fill((0,0,0,0), self.backup_rect)
 
     def update(self):
         if not self.active:
             return
 
-        self.frame += 1
         if self.frame >= self.duration:
             self.active = False
 
@@ -115,9 +113,8 @@ class BuildCityAnimation(Animation):
                 rect.center = (current_pos[0], current_pos[1])
                 # 保存被覆盖的图像
                 self.backup_rect = rect.inflate(5, 5)
-                self.backup_image = self.gameui.screen.subsurface(self.backup_rect).copy()
                 # 更新动画
-                self.gameui.screen.blit(img, rect)
+                self.gameui.board_screen.blit(img, rect)
                 self.gameui.addRenderBoxes([rect])
             else:
                 current_pos = calculateFallPosition(self.target_pos, self.slot_pos, self.frame - self.duration // 2, self.duration // 2)
@@ -131,11 +128,14 @@ class BuildCityAnimation(Animation):
                 self.backup_rect = rect.inflate(5, 5)
                 self.backup_image = self.gameui.screen.subsurface(self.backup_rect).copy()
                 # 更新动画
-                self.gameui.screen.blit(img, rect)
+                self.gameui.board_screen.blit(img, rect)
                 self.gameui.addRenderBoxes([rect])
         else:
+            self.gameui.renderRoads()
             self.gameui.renderSlots()
+            self.gameui.renderRobber()
             self.gameui.renderPlayerPannel()
+        self.frame += 1
 
     def isDone(self) -> bool:
         return not self.active  
@@ -151,12 +151,11 @@ class BuildRoadAnimation(Animation):
         self.end_slots = (gameui.getSlotPos(road.slot1.position[0], road.slot1.position[1]), gameui.getSlotPos(road.slot2.position[0], road.slot2.position[1]))
         self.start_slots = ((self.end_slots[0][0], self.end_slots[0][1] - 30), (self.end_slots[1][0], self.end_slots[1][1] - 30))
         self.backup_rect = None # 被动画遮盖部分的位置
-        self.backup_image = None # 被动画遮盖部分的图像
 
     def preupdate(self):
         if self.backup_rect != None:
             self.gameui.addRenderBoxes([self.backup_rect])
-            self.gameui.screen.blit(self.backup_image, self.backup_rect)
+            self.gameui.board_screen.fill((0,0,0,0), self.backup_rect)
 
     def update(self):
         if not self.active:
@@ -175,9 +174,9 @@ class BuildRoadAnimation(Animation):
             rect = ui.rect_from_points(current_pos1, current_pos2).inflate(5, 5)
             # 保存被覆盖的图像
             self.backup_rect = rect
-            self.backup_image = self.gameui.screen.subsurface(rect).copy()
-            pygame.draw.line(self.gameui.screen, self.player.color, current_pos1, current_pos2, 10)
+            pygame.draw.line(self.gameui.board_screen, self.player.color, current_pos1, current_pos2, 10)
             self.gameui.addRenderBoxes([rect])
+            self.gameui.renderSlots()
         else:
             self.gameui.renderRoads()
             self.gameui.renderSlots()
@@ -253,7 +252,7 @@ class ResourceCardAnimation(Animation):
 
     def preupdate(self):
         if self.backup_rect:
-            self.gameui.addUiRenderBoxes([self.backup_rect])
+            self.gameui.addRenderBoxes([self.backup_rect])
             self.gameui.ui_screen.fill((0,0,0,0), self.backup_rect)
 
     def update(self):
@@ -292,7 +291,7 @@ class ResourceCardAnimation(Animation):
             # 保存被覆盖的图像
             self.backup_rect = rect.inflate(5, 5)
             self.gameui.ui_screen.blit(img, rect)
-            self.gameui.addUiRenderBoxes([rect])
+            self.gameui.addRenderBoxes([rect])
         else:
             self.gameui.renderPlayerPannel()
 
