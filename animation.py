@@ -354,3 +354,148 @@ class MoveRobberAnimation(Animation):
 
     def isDone(self) -> bool:
         return not self.active
+
+class DevCardAnimation(Animation):
+    def __init__(self, player_id: int, dev_card: game.DevelopmentCard, is_build_dev: bool, gameui: ui.GameUi, duration: int = 40):
+        self.player_id = player_id
+        self.show_card_pos = (gameui.screen_width / 2, gameui.screen_height / 2 )
+        self.is_build_dev = is_build_dev
+        if is_build_dev:
+            self.start_pos = gameui.resource_card_rect.center
+            x, y, _, _ = gameui.katan.players[player_id].pannel_pos.move(100, 75)
+            self.end_pos = (x, y)
+        else:
+            x, y, _, _ = gameui.katan.players[player_id].pannel_pos.move(100, 75)
+            self.start_pos = (x, y)
+        self.dev_card = dev_card
+        self.gameui = gameui
+        self.duration = duration
+        self.active = True
+        self.frame = 0
+        self.backup_rect = None # 被动画遮盖部分的位置
+        img = pygame.image.load("picture/development_back.png")
+        self.dev_card_back_img = pygame.transform.smoothscale(img, (90, 120))
+        img = pygame.image.load(self.dev_card.value).convert_alpha()
+        self.dev_card_img = pygame.transform.smoothscale(img, (90, 120))
+
+    
+    def preupdate(self):
+        if self.backup_rect:
+            self.gameui.addRenderBoxes([self.backup_rect])
+            self.gameui.ui_screen.fill((0,0,0,0), self.backup_rect)
+
+    def update(self):
+        if not self.active:
+            return
+
+        self.frame += 1
+        if self.frame >= self.duration:
+            self.active = False
+
+        if self.active:
+            if self.is_build_dev:
+                self.update_build_dev_card_animation()
+            else:
+                self.update_use_dev_card_animation()
+        else:
+            self.gameui.renderPlayerPannel()
+
+    def isDone(self) -> bool:
+        return not self.active
+
+    def update_build_dev_card_animation(self):
+        half = self.duration / 2
+        fade_frames = 10
+        card_w, card_h = self.dev_card_img.get_size()
+
+        if self.frame <= half:
+            # ===== 第一阶段：从 start_pos 移到 show_card_pos，同时宽度缩放翻牌 =====
+            t = self.frame / half                # 0 → 1
+
+            # 位置：start_pos → show_card_pos
+            x1, y1 = self.start_pos
+            x2, y2 = self.show_card_pos
+            cx = x1 + (x2 - x1) * t
+            cy = y1 + (y2 - y1) * t
+
+            # 宽度：前半 back 变窄，后半正面变宽
+            if t < 0.5:
+                ratio = 1 - t * 2
+                img = self.dev_card_back_img
+            else:
+                ratio = (t - 0.5) * 2
+                img = self.dev_card_img
+
+            new_w = max(1, int(card_w * ratio))
+            scaled = pygame.transform.smoothscale(img, (new_w, card_h))
+            rect = scaled.get_rect(center=(cx, cy))
+
+        else:
+            # ===== 第二阶段：从 show_card_pos 移到 end_pos + 渐隐 =====
+            t = (self.frame - half) / half       # 0 → 1
+            x1, y1 = self.show_card_pos
+            x2, y2 = self.end_pos
+            cx = x1 + (x2 - x1) * t
+            cy = y1 + (y2 - y1) * t
+
+            remaining = self.duration - self.frame
+            if remaining <= fade_frames:
+                alpha = max(0, int(255 * remaining / fade_frames))
+            else:
+                alpha = 255
+
+            scaled = self.dev_card_img.copy()
+            scaled.set_alpha(alpha)
+            rect = scaled.get_rect(center=(cx, cy))
+
+        # ===== 备份 + 绘制 =====
+        self.backup_rect = rect.inflate(5, 5)
+        self.gameui.ui_screen.blit(scaled, rect)
+        self.gameui.addRenderBoxes([rect])
+
+    def update_use_dev_card_animation(self):
+        move_phase_end = self.duration * 2 / 3      # 移动阶段结束帧
+        fade_in_frames = 10                          # 前 10 帧渐显
+        fade_out_frames = 10                         # 最后 10 帧渐隐
+        card_w, card_h = self.dev_card_img.get_size()
+
+        if self.frame <= move_phase_end:
+            # ===== 阶段 1：从 start_pos 移到 show_card_pos + 前 10 帧渐显 =====
+            t = self.frame / move_phase_end          # 0 → 1
+
+            x1, y1 = self.start_pos
+            x2, y2 = self.show_card_pos
+            cx = x1 + (x2 - x1) * t
+            cy = y1 + (y2 - y1) * t
+
+            if self.frame <= fade_in_frames:
+                alpha = int(255 * self.frame / fade_in_frames)
+            else:
+                alpha = 255
+
+            scaled = self.dev_card_img
+            scaled.set_alpha(alpha)
+            rect = scaled.get_rect(center=(cx, cy))
+
+        else:
+            # ===== 阶段 2：固定在 show_card_pos，放大到 150% + 最后 10 帧渐隐 =====
+            t = (self.frame - move_phase_end) / (self.duration - move_phase_end)   # 0 → 1
+
+            scale = 1.0 + 0.5 * t                    # 1.0 → 1.5
+            new_w = max(1, int(card_w * scale))
+            new_h = max(1, int(card_h * scale))
+            scaled = pygame.transform.smoothscale(self.dev_card_img, (new_w, new_h))
+
+            remaining = self.duration - self.frame
+            if remaining <= fade_out_frames:
+                alpha = max(0, int(255 * remaining / fade_out_frames))
+            else:
+                alpha = 255
+            scaled.set_alpha(alpha)
+
+            rect = scaled.get_rect(center=self.show_card_pos)
+
+        # ===== 备份 + 绘制 =====
+        self.backup_rect = rect.inflate(5, 5)
+        self.gameui.ui_screen.blit(scaled, rect)
+        self.gameui.addRenderBoxes([rect])

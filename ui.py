@@ -37,6 +37,7 @@ class GameUi:
         self.dices = [1, 1]
         self.action_player = 0
         self.score_boards = self.initScoreBoards()
+        self.resource_card_rect = None
 
     def initScoreBoards(self) -> list:
         import player_ui
@@ -46,7 +47,8 @@ class GameUi:
                       pygame.Rect(5, self.screen_height - 155, 200, 150)]
         player_pos = 3
         score_boards = []
-        for i, _ in enumerate(self.katan.players):
+        for i, player in enumerate(self.katan.players):
+            player.pannel_pos = pannelPositions[(i + player_pos) % 4]
             score_boards.append(player_ui.ScoreBoard(i, self, pannelPositions[(i + player_pos) % 4]))
 
         return score_boards
@@ -192,6 +194,13 @@ class GameUi:
     def renderPlayerPannel(self):
         for score_board in self.score_boards:
             score_board.forceRender()
+
+        img = pygame.image.load("picture/resource_back.png").convert_alpha()
+        img = pygame.transform.smoothscale(img, (84, 124.5))
+        self.resource_card_rect = img.get_rect()
+        self.resource_card_rect.center = (self.screen_width - 80, self.screen_height / 2 - 75)
+        self.addRenderBoxes([self.resource_card_rect])
+        self.screen.blit(img, self.resource_card_rect)
 
     def renderActionPlayerReminder(self, player_id: int):
         if player_id != self.action_player:

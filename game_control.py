@@ -1,4 +1,6 @@
+import dev_card_stage
 import game
+import game_play_stage
 import ui
 import player_ui
 import stage
@@ -8,7 +10,7 @@ class GameControl:
     def __init__(self, num_player: int):
         self.katan = game.Katan(num_player)
         self.gameui = ui.GameUi(self.katan)
-        self.current_stage = stage.InitialSelectSettlementRound1Stage(self.gameui, 0)
+        self.current_stage = game_play_stage.InitialSelectSettlementRound1Stage(self.gameui, 0)
         self.option_type = stage.OptionType.NONE
         self.option_ui = None
         self.updateAll = True
@@ -21,6 +23,8 @@ class GameControl:
         self.katan.players[0].resource_cards.extend([game.ResourceCard.WOOL for _ in range(3)])
         self.katan.players[0].resource_cards.extend([game.ResourceCard.WHEAT for _ in range(3)])
         self.katan.players[0].resource_cards.extend([game.ResourceCard.ORE for _ in range(3)])
+        self.katan.players[0].development_cards.extend([game.DevelopmentCard.KNIGHT, game.DevelopmentCard.INVENTION, game.DevelopmentCard.ROAD_BUILDING, game.DevelopmentCard.MONOPOLY, game.DevelopmentCard.VICTORY_POINT])
+        #self.katan.players[0].development_cards.extend([game.DevelopmentCard.VICTORY_POINT])
 
 
     def run(self):
@@ -62,8 +66,10 @@ class GameControl:
                 score_board.render()
                 if self.option_ui != score_board.resource_card_pannel:
                     score_board.resource_card_pannel.render()
+                if self.option_ui != score_board.dev_card_pannel:
+                    score_board.dev_card_pannel.render()
 
-            # 没动画时，尝试进入下一个阶段
+            # 没动画且不等待答复时，尝试进入下一个阶段
             if self.option_type == stage.OptionType.NONE and len(self.animations) == 0:
                 self.next()
 
@@ -80,10 +86,11 @@ class GameControl:
         option_type, options = self.current_stage.options()
         if option_type == stage.OptionType.NONE:
             self.current_stage = self.current_stage.nextStage()
+            print(f"Current stage: {type(self.current_stage).__name__}, substage: {self.current_stage.substage if hasattr(self.current_stage, 'substage') else self.current_stage.complete if hasattr(self.current_stage, 'complete') else 'None'}, player: {self.current_stage.player_id}")
             return
 
-        print(f"Current stage: {type(self.current_stage).__name__}, substage: {self.current_stage.substage}, player: {self.current_stage.player_id}")
-        
+        print(f"Current stage: {type(self.current_stage).__name__}, substage: {self.current_stage.substage if hasattr(self.current_stage, 'substage') else self.current_stage.complete if hasattr(self.current_stage, 'complete') else 'None'}, player: {self.current_stage.player_id}")
+
         self.option_type = option_type
         if option_type == stage.OptionType.SLOT:
             self.option_ui = player_ui.SelectSlotButtons(self.current_stage.player_id, self.gameui, options, self.current_stage)
@@ -94,7 +101,7 @@ class GameControl:
         elif option_type == stage.OptionType.TERRIAN:
             self.option_ui = player_ui.SelectTerrianButtons(self.current_stage.player_id, self.gameui, options, self.current_stage)
         elif option_type == stage.OptionType.RESOURCE_CARD_IN_HAND:
-            if isinstance(self.current_stage, stage.DiscardResourceStage):
+            if isinstance(self.current_stage, game_play_stage.DiscardResourceStage):
                 player_id = self.current_stage.player_id
                 discard_cards_num = len(self.katan.players[player_id].resource_cards) // 2
                 self.gameui.score_boards[player_id].resource_card_pannel.selectResourceCard(discard_cards_num, f"Discard {discard_cards_num} resource cards", self.current_stage)
@@ -103,6 +110,14 @@ class GameControl:
             self.option_ui = player_ui.SelectPlayerButton(self.current_stage.player_id, self.gameui, options, self.current_stage)
         elif option_type == stage.OptionType.MAIN_STEP:
             self.option_ui = player_ui.MainStageUi(self.current_stage.player_id, self.gameui, options, self.current_stage)
+        elif option_type == stage.OptionType.DEVELOPMENT_CARD_IN_HAND:
+            self.gameui.score_boards[self.current_stage.player_id].dev_card_pannel.selectDevCard("Select a development card to play", self.current_stage)
+            self.option_ui = self.gameui.score_boards[self.current_stage.player_id].dev_card_pannel
+        elif option_type == stage.OptionType.RESOURCE:
+            if isinstance(self.current_stage, dev_card_stage.InventionStage):
+                self.option_ui = player_ui.SelectResourceCard(self.current_stage.player_id, options, self.gameui, self.current_stage, max_total=2)
+            elif isinstance(self.current_stage, dev_card_stage.MonopolyStage):
+                self.option_ui = player_ui.SelectResourceCard(self.current_stage.player_id, options, self.gameui, self.current_stage, max_total=1)
         else:
             raise RuntimeError(f"未实现的玩家选项界面：{option_type.name}")
 
@@ -118,7 +133,8 @@ class GameControl:
             score_board.mouseDownEvent(event)
             if score_board.resource_card_pannel.active and score_board.resource_card_pannel != self.option_ui:
                 score_board.resource_card_pannel.mouseDownEvent(event)
-
+            if score_board.dev_card_pannel.active and score_board.dev_card_pannel != self.option_ui:
+                score_board.dev_card_pannel.mouseDownEvent(event)
 
 def main():
     game_control = GameControl(4)

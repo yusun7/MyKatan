@@ -448,8 +448,38 @@ class Katan:
             try:
                 self.players[source_player_id].resource_cards.remove(resource)
                 self.players[player_id].resource_cards.append(resource)
+                return True
             except:
                 return False
+
+    def giveDevCard(self, player_id:int) -> DevelopmentCard:
+        num_wool = 0
+        num_wheat = 0
+        num_ore = 0
+        for resource in self.players[player_id].resource_cards:
+            match resource:
+                case ResourceCard.WOOL:
+                    num_wool += 1
+                case ResourceCard.WHEAT:
+                    num_wheat += 1
+                case ResourceCard.ORE:
+                    num_ore += 1
+                case _:
+                    pass
+
+        if num_wool == 0 or num_wheat == 0 or num_ore == 0:
+            # 资源不足
+            return None 
+        elif len(self.development_cards) == 0:
+            # 发展卡抽完
+            return None
+        else:
+            dev_card = self.development_cards.pop(random.randrange(len(self.development_cards)))
+            self.players[player_id].development_cards.append(dev_card)
+            self.players[player_id].resource_cards.remove(ResourceCard.WOOL)
+            self.players[player_id].resource_cards.remove(ResourceCard.WHEAT)
+            self.players[player_id].resource_cards.remove(ResourceCard.ORE)
+            return dev_card
 
     def setRobber(self, terrian_slot: TerrianSlot):
         self.robber_location.set_robber(False)
@@ -574,3 +604,29 @@ class Katan:
                 return False
 
         return True
+
+    def getBuildableRoads(self, player_id: int) -> list[tuple[Slot, Slot]]:
+        anchors = set()
+        result = set()
+
+        for row in self.slots:
+            for slot in row:
+                if slot.player_id == player_id:
+                    anchors.add(slot)
+
+        for road in self.roads:
+            if road.player_id == player_id:
+                if road.slot1.player_id == -1 or road.slot1.player_id == player_id:
+                    anchors.add(road.slot1)
+                if road.slot2.player_id == -1 or road.slot2.player_id == player_id:
+                    anchors.add(road.slot2)
+
+        for anchor in anchors:
+            for neighbor in self.getNeighborSlots(anchor):
+                slot1, slot2 = Katan.orderSlots(anchor, neighbor)
+                key = (slot1, slot2)
+                if self.getRoad(slot1, slot2) is not None:
+                    continue
+                result.add(key)
+
+        return list(result)

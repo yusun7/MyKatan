@@ -1,4 +1,5 @@
 import game
+import game_play_stage
 import pygame
 import random
 import stage
@@ -28,7 +29,7 @@ class ScoreBoard(PlayerUi):
         self.resource_rect = None
         self.dev_rect = None
         self.resource_card_pannel = SelectPlayerResourceCards(self.player_id, self.gameui)
-        self.dev_card_pannel = None
+        self.dev_card_pannel = SelectPlayerDevCards(self.player_id, self.gameui)
 
         self.need_update = True
         self.resource_rect_hover = False
@@ -84,6 +85,15 @@ class ScoreBoard(PlayerUi):
 
         if self.resource_rect and self.resource_rect.collidepoint(event.pos):
             self.resource_card_pannel.toggleActive()
+            if self.dev_card_pannel.active:
+                self.dev_card_pannel.toggleActive()
+
+        if self.dev_rect and self.dev_rect.collidepoint(event.pos):
+            self.dev_card_pannel.toggleActive()
+            if self.resource_card_pannel.active:
+                self.resource_card_pannel.toggleActive()
+
+        return False, None
         
     def getButtonColor(self, offset: int = 10) -> tuple[int, int, int]:
         return tuple(max(0, x - offset) for x in self.player.color)
@@ -430,7 +440,7 @@ class SelectPlayerResourceCards(PlayerUi):
         if event.button == RIGHT_BUTTON:
             self.toggleActive()
             if self.tip_text:
-                success, animations = self.stage.choose(resource_cards)
+                success, animations = self.stage.choose([])
                 if success:
                     if self.backup_rects != None:
                         for backup_rect in self.backup_rects:
@@ -548,8 +558,228 @@ class SelectPlayerResourceCards(PlayerUi):
         y = self.gameui.screen_height / 5 * 4      # 展开后的垂直位置（屏幕中间偏下）
         return (x, y)
 
+class SelectPlayerDevCards(PlayerUi):
+    def __init__(self, player_id: int, game_ui: ui.GameUi):
+        self.player_id = player_id
+        self.player = game_ui.katan.players[player_id]
+        self.gameui = game_ui
+        self.stage = None
+        self.active = False
+        self.selected_card_index = None
+        self.backup_rects = [] # 被按钮遮盖部分的位置
+        self.card_width = 90
+        self.frame = 0
+        self.alpha_frame = 10 # 透明度最大值的frame
+        self.duration = 40
+        x, y, _, _ = self.player.pannel_pos.move(100, 75)
+        self.start_pos = (x, y)
+        self.button_rect = None
+        self.tip_text = None
+
+    def render(self):
+        num_dev_cards = len(self.player.development_cards)
+        if num_dev_cards == 0 and self.active:
+            self.toggleActive()
+
+        for rect in self.backup_rects:
+            self.gameui.ui_screen.fill((0,0,0,0), rect)
+            self.gameui.addRenderBoxes([rect])
+        self.backup_rects = []
+
+        if not self.active:
+            if self.button_rect:
+                self.gameui.ui_screen.fill((0,0,0,0), self.button_rect)
+                self.gameui.addRenderBoxes([self.button_rect])
+                self.button_rect = None
+            return 
+
+        color = (255,255,255)
+        hover_color = (30, 200, 30)
+        selected_color = (100, 255, 100)
+        mouse_pos = pygame.mouse.get_pos()
+
+        if self.frame <= self.duration:
+            self.frame += 1
+
+        # 渲染资源手牌 
+        last_rect = None
+        for i, dev_card in enumerate(self.player.development_cards):
+            img = pygame.image.load(dev_card.value).convert_alpha()
+            img = pygame.transform.smoothscale(img, (90, 120))
+            rect = img.get_rect()
+            if self.frame <= self.duration:
+                rect.center = self.getCardAnimaionPos(num_dev_cards, i)
+                if self.frame < self.alpha_frame:
+                    img.set_alpha(self.frame * 25.5)
+            else:
+                rect.center = self.getCardPosition(num_dev_cards, i)
+
+            # 如果没有选中的卡，鼠标悬停在卡上，会出现绿框
+            if self.selected_card_index == None:
+                if rect.collidepoint(mouse_pos):
+                    last_rect = (i, rect, dev_card)
+                elif last_rect != None:
+                    if last_rect[2] != game.DevelopmentCard.VICTORY_POINT:
+                        pygame.draw.rect(self.gameui.ui_screen, hover_color, last_rect[1], 5, 5)
+                    last_rect = None
+
+            # 渲染卡牌
+            backup_rect = rect.inflate(5, 5)
+            self.backup_rects.append(backup_rect)
+            self.gameui.ui_screen.blit(img, rect)
+            self.gameui.addRenderBoxes([rect])
+            # 如果是选中的卡，添加绿框
+            if self.selected_card_index != None and i == self.selected_card_index:
+                pygame.draw.rect(self.gameui.ui_screen, selected_color, rect, 5, 5)
+
+        if last_rect != None:
+            if last_rect[2] != game.DevelopmentCard.VICTORY_POINT:
+                pygame.draw.rect(self.gameui.ui_screen, hover_color, last_rect[1], 5, 5)
+
+        # 渲染提示文字
+        if self.tip_text:
+            font = pygame.font.Font(None, 30)
+            tip_text = font.render(self.tip_text, False, (255,255,255), self.player.color)
+            tip_rect = tip_text.get_rect(center=(self.gameui.screen_width / 2, self.gameui.screen_height / 2))
+            self.backup_rects.append(tip_rect)
+            self.gameui.ui_screen.blit(tip_text, tip_rect)
+            self.gameui.addRenderBoxes([tip_rect])
+
+        # 渲染确认按钮
+        if self.tip_text:
+            font = pygame.font.Font(None, 30)
+            ok_button = font.render("Use", False, (0,0,0))
+            button_rect = ok_button.get_rect(center=(self.gameui.screen_width / 2, self.gameui.screen_height / 2 + 50))
+            bg_rect = button_rect.inflate(40, 20)
+            if self.button_rect == None:
+                self.button_rect = bg_rect
+            pygame.draw.rect(self.gameui.ui_screen, hover_color if bg_rect.collidepoint(mouse_pos) else ui.color_over_time(color, self.player.color), bg_rect, border_radius = 20)
+            self.gameui.ui_screen.blit(ok_button, button_rect)
+            self.gameui.addRenderBoxes([bg_rect])
+
+    def mouseDownEvent(self, event) -> tuple[bool, list]:
+        if not self.active or self.frame < self.alpha_frame:
+            return False, None
+
+        # 如果点击的右键，隐藏这个界面
+        if event.button == RIGHT_BUTTON:
+            self.toggleActive()
+            if self.tip_text:
+                success, animations = self.stage.choose([])
+                if success:
+                    if self.backup_rects != None:
+                        for backup_rect in self.backup_rects:
+                            self.gameui.addRenderBoxes([backup_rect])
+                            self.gameui.ui_screen.fill((0,0,0,0), backup_rect)
+                    if self.button_rect != None:
+                        self.gameui.addRenderBoxes([self.button_rect])
+                        self.gameui.ui_screen.fill((0,0,0,0), self.button_rect)
+                    self.tip_text = None
+                    self.stage = None
+                    self.selected_card_index = None
+                    return True, animations
+            return False, None
+        elif event.button == LEFT_BUTTON:
+            # 如果点在牌上
+            num_dev_cards = len(self.player.development_cards)
+            last_rect = None
+            select_card = None
+            for i, dev_card in enumerate(self.player.development_cards):
+                rect = pygame.Rect(0 ,0, 90, 120)
+                rect.center = self.getCardAnimaionPos(num_dev_cards, i)
+                if rect.collidepoint(event.pos):
+                    select_card = (i, dev_card)
+
+            if select_card == None:
+                pass # 跳过
+            elif select_card[0] == self.selected_card_index:
+                self.selected_card_index = None
+            elif select_card[1] != game.DevelopmentCard.VICTORY_POINT:
+                self.selected_card_index = select_card[0]
+
+            # 如果确认按钮存在并点在确认按钮上
+            if self.tip_text and self.button_rect.collidepoint(event.pos):
+                if self.selected_card_index != None:
+                    success, animations = self.stage.choose([self.player.development_cards[self.selected_card_index]])
+                    if success:
+                        if self.backup_rects != None:
+                            for backup_rect in self.backup_rects:
+                                self.gameui.addRenderBoxes([backup_rect])
+                                self.gameui.ui_screen.fill((0,0,0,0), backup_rect)
+                        if self.button_rect != None:
+                            self.gameui.addRenderBoxes([self.button_rect])
+                            self.gameui.ui_screen.fill((0,0,0,0), self.button_rect)
+
+                        self.tip_text = None
+                        self.stage = None
+                        self.selected_card_index = None
+                        self.toggleActive()
+
+                        return True, animations
+
+        return False, None
+
+    def toggleActive(self):
+        if self.active:
+            self.active = False
+            self.frame = 0
+        else:
+            self.active = True
+
+    def selectDevCard(self, tip_text: str, stage: stage.Stage):
+        self.stage = stage
+        self.tip_text = tip_text
+        if not self.active:
+            self.toggleActive()
+
+    def getCardAnimaionPos(self, dev_count: int, dev_index: int) -> tuple[float, float]:
+        """
+        算出手卡里第 dev_index 张卡在当前帧的位置
+        """
+        # 1. 算这张卡的目标位置
+        target = self.getCardPosition(dev_count, dev_index)
+
+        # 2. 算动画进度
+        if self.frame >= self.duration:
+            return target
+        if self.frame <= 0:
+            return self.start_pos
+
+        t = self.frame / self.duration
+        t = 1 - (1 - t) ** 3        # ease-out，末尾减速
+
+        # 3. 从起点插值到目标
+        x1, y1 = self.start_pos
+        x2, y2 = target
+        return (
+            x1 + (x2 - x1) * t,
+            y1 + (y2 - y1) * t,
+        )
+
+    def getCardPosition(self, dev_count: int, dev_index: int) -> tuple[float, float]:
+        """算第 card_index 张卡的目标位置"""
+        if dev_count <= 0:
+            return None
+
+        # 理想间距（完全不重叠）
+        card_gap = self.card_width + 15
+        total_ideal = card_gap * (dev_count - 1)
+
+        # 卡片少 → 完全展开；卡片多 → 压缩间距（允许重叠）
+        max_spred = 600
+        if total_ideal > max_spred:
+            card_gap = (max_spred - self.card_width) / (dev_count - 1)
+
+        # 整体居中
+        total_width = card_gap * (dev_count - 1) + self.card_width
+        start_x = self.gameui.screen_width / 2 - total_width / 2 + card_gap
+
+        x = start_x + dev_index * card_gap
+        y = self.gameui.screen_height / 5 * 4      # 展开后的垂直位置（屏幕中间偏下）
+        return (x, y)
+
 class MainStageUi(PlayerUi):
-    def __init__(self, player_id: int, game_ui: ui.GameUi, options:list[stage.MainStage.Substage], stage: stage.Stage):
+    def __init__(self, player_id: int, game_ui: ui.GameUi, options:list[game_play_stage.MainStage.Substage], stage: stage.Stage):
         self.player_id = player_id
         self.gameui = game_ui
         self.options = options
@@ -595,7 +825,7 @@ class MainStageUi(PlayerUi):
             self.settlement_hover = self.settlement_rect.collidepoint(mouse_pos)
             self.gameui.screen.fill((240, 214, 155), self.settlement_rect.inflate(6, 6))
             self.gameui.addRenderBoxes([self.settlement_rect.inflate(6, 6)])
-            if self.settlement_hover and stage.MainStage.Substage.BUILD_SETTLEMENT in self.options:
+            if self.settlement_hover and game_play_stage.MainStage.Substage.BUILD_SETTLEMENT in self.options:
                 self.gameui.addRenderBoxes([self.settlement_rect.inflate(6, 6)])
                 self.gameui.screen.blit(self.makeHoverImage(self.settlement_img), self.settlement_rect.inflate(6, 6))
             else:
@@ -606,7 +836,7 @@ class MainStageUi(PlayerUi):
             self.city_hover = self.city_rect.collidepoint(mouse_pos)
             self.gameui.screen.fill((240, 214, 155), self.city_rect.inflate(6, 6))
             self.gameui.addRenderBoxes([self.city_rect.inflate(6, 6)])
-            if self.city_hover and stage.MainStage.Substage.BUILD_CITY in self.options:
+            if self.city_hover and game_play_stage.MainStage.Substage.BUILD_CITY in self.options:
                 self.gameui.addRenderBoxes([self.city_rect.inflate(6, 6)])
                 self.gameui.screen.blit(self.makeHoverImage(self.city_img), self.city_rect.inflate(6, 6))
             else:
@@ -617,7 +847,7 @@ class MainStageUi(PlayerUi):
             self.road_hover = self.road_rect.collidepoint(mouse_pos)
             self.gameui.screen.fill((240, 214, 155), self.road_rect.inflate(6, 6))
             self.gameui.addRenderBoxes([self.road_rect.inflate(6, 6)])
-            if self.road_hover and stage.MainStage.Substage.BUILD_ROAD in self.options:
+            if self.road_hover and game_play_stage.MainStage.Substage.BUILD_ROAD in self.options:
                 self.gameui.addRenderBoxes([self.road_rect.inflate(6, 6)])
                 self.gameui.screen.blit(self.makeHoverImage(self.road_img), self.road_rect.inflate(6, 6))
             else:
@@ -628,16 +858,16 @@ class MainStageUi(PlayerUi):
             self.dev_card_hover = self.dev_card_rect.collidepoint(mouse_pos)
             self.gameui.screen.fill((240, 214, 155), self.dev_card_rect.inflate(6, 6))
             self.gameui.addRenderBoxes([self.dev_card_rect.inflate(6, 6)])
-            if self.dev_card_hover and stage.MainStage.Substage.BUILD_DEV_CARD in self.options:
+            if self.dev_card_hover and game_play_stage.MainStage.Substage.BUILD_DEV_CARD in self.options:
                 self.gameui.addRenderBoxes([self.dev_card_rect.inflate(6, 6)])
                 self.gameui.screen.blit(self.makeHoverImage(self.dev_card_img), self.dev_card_rect.inflate(6, 6))
             else:
                 self.gameui.addRenderBoxes([self.dev_card_rect])
                 self.gameui.screen.blit(self.dev_card_img, self.dev_card_rect)
 
-        if self.need_update or (len(self.options) == 1 and self.options[0] == stage.MainStage.Substage.END) or (self.end_button_hover != self.button_rect.collidepoint(mouse_pos)):
+        if self.need_update or (len(self.options) == 1 and self.options[0] == game_play_stage.MainStage.Substage.END) or (self.end_button_hover != self.button_rect.collidepoint(mouse_pos)):
             self.end_button_hover = self.button_rect.collidepoint(mouse_pos)
-            button_color = ui.color_over_time(self.player.color,(255,255,255)) if (len(self.options) == 1 and self.options[0] == stage.MainStage.Substage.END) else self.player.color
+            button_color = ui.color_over_time(self.player.color,(255,255,255)) if (len(self.options) == 1 and self.options[0] == game_play_stage.MainStage.Substage.END) else self.player.color
             pygame.draw.rect(self.gameui.screen, hover_color if self.end_button_hover else button_color, self.button_rect, border_radius = 10)
             self.gameui.screen.blit(self.button_text, self.button_text_rect)
             self.gameui.addRenderBoxes([self.button_rect.inflate(5, 5)])
@@ -648,28 +878,44 @@ class MainStageUi(PlayerUi):
         self.need_update = True
         self.render()
 
-    def mouseDownEvent(self, event) -> tuple[bool, list]: #TODO 鼠标按键需要实现
-        if self.settlement_rect.collidepoint(event.pos) and stage.MainStage.Substage.BUILD_SETTLEMENT in self.options:
-            success, animations = self.stage.choose([stage.MainStage.Substage.BUILD_SETTLEMENT])
+    def mouseDownEvent(self, event) -> tuple[bool, list]:
+        if event.button != LEFT_BUTTON:
+            return False, None
+
+        score_board = self.gameui.score_boards[self.player_id]
+        if self.settlement_rect.collidepoint(event.pos) and game_play_stage.MainStage.Substage.BUILD_SETTLEMENT in self.options:
+            success, animations = self.stage.choose([game_play_stage.MainStage.Substage.BUILD_SETTLEMENT])
             if success:
                 return True, animations
-        elif self.city_rect.collidepoint(event.pos) and stage.MainStage.Substage.BUILD_CITY in self.options:
-            success, animations = self.stage.choose([stage.MainStage.Substage.BUILD_CITY])
+        elif self.city_rect.collidepoint(event.pos) and game_play_stage.MainStage.Substage.BUILD_CITY in self.options:
+            success, animations = self.stage.choose([game_play_stage.MainStage.Substage.BUILD_CITY])
             if success:
                 return True, animations
-        elif self.road_rect.collidepoint(event.pos) and stage.MainStage.Substage.BUILD_ROAD in self.options:
-            success, animations = self.stage.choose([stage.MainStage.Substage.BUILD_ROAD])
+        elif self.road_rect.collidepoint(event.pos) and game_play_stage.MainStage.Substage.BUILD_ROAD in self.options:
+            success, animations = self.stage.choose([game_play_stage.MainStage.Substage.BUILD_ROAD])
             if success:
                 return True, animations
-        elif self.dev_card_rect.collidepoint(event.pos) and stage.MainStage.Substage.BUILD_DEV_CARD in self.options:
-            success, animations = self.stage.choose([stage.MainStage.Substage.BUILD_DEV_CARD])
+        elif self.dev_card_rect.collidepoint(event.pos) and game_play_stage.MainStage.Substage.BUILD_DEV_CARD in self.options:
+            success, animations = self.stage.choose([game_play_stage.MainStage.Substage.BUILD_DEV_CARD])
             if success:
                 return True, animations
-        elif self.button_rect.collidepoint(event.pos) and stage.MainStage.Substage.END in self.options:
-            success, animations = self.stage.choose([stage.MainStage.Substage.END])
+        elif score_board.dev_rect and score_board.dev_rect.collidepoint(event.pos) and game_play_stage.MainStage.Substage.USE_DEV_CARD in self.options:
+            if not score_board.dev_card_pannel.active:
+                success, animations = self.stage.choose([game_play_stage.MainStage.Substage.USE_DEV_CARD])
+                if success:
+                    return True, animations
+        elif self.button_rect.collidepoint(event.pos) and game_play_stage.MainStage.Substage.END in self.options:
+            success, animations = self.stage.choose([game_play_stage.MainStage.Substage.END])
             if success:
+                self.gameui.screen.fill((240, 214, 155), self.settlement_rect)
+                self.gameui.screen.fill((240, 214, 155), self.city_rect)
+                self.gameui.screen.fill((240, 214, 155), self.road_rect)
+                self.gameui.screen.fill((240, 214, 155), self.dev_card_rect)
+                self.gameui.screen.fill((240, 214, 155), self.button_rect)
+                self.gameui.addRenderBoxes([self.settlement_rect, self.city_rect, self.road_rect, self.dev_card_rect, self.button_rect])
                 return True, animations
-        return False, None        
+
+        return False, None
 
     @classmethod
     def makeHoverImage(cls, img, color=(30, 200, 30), thickness=3):
@@ -693,3 +939,215 @@ class MainStageUi(PlayerUi):
         outline_surf.blit(img, (pad, pad))
 
         return outline_surf
+
+class SelectResourceCard(PlayerUi):
+    def __init__(self, player_id: int, available_resources: list[game.ResourceCard],
+                 gameui: ui.GameUi, stage: stage.Stage, max_total: int = None):
+        self.player_id = player_id
+        self.player = gameui.katan.players[player_id]
+        self.gameui = gameui
+        self.stage = stage
+
+        self.available_resources = available_resources
+
+        self.max_per_resource = 4
+        self.max_total = max_total
+        self.counts = {res: 0 for res in self.available_resources}
+
+        self.backup_rects = []
+        self.button_rect = None
+        self.resource_rects = {}
+
+        self.card_w, self.card_h = 90, 120
+        self.stack_offset = 15          # 堆叠时每张向下偏移
+        self.anim_duration = 20         # 动画总帧数
+        self.fade_frames = 10           # 渐显/渐隐帧数
+        self.drop_height = 60           # 落下/上移距离
+        self.anims = {}                 # {res: {"type": "add"/"remove", "frame": int}}
+
+        self._compute_positions()
+        self._img_cache = {}            # 缓存缩放后的图，避免每帧 load
+
+    def _compute_positions(self):
+        n = len(self.available_resources)
+        if n == 0:
+            return
+        spacing = self.card_w + 25
+        total_w = spacing * n - 25
+        start_x = self.gameui.screen_width / 2 - total_w / 2 + self.card_w / 2
+        cy = self.gameui.screen_height - self.card_h / 2 - 100
+        for i, res in enumerate(self.available_resources):
+            cx = start_x + i * spacing
+            rect = pygame.Rect(0, 0, self.card_w, self.card_h)
+            rect.center = (cx, cy)
+            self.resource_rects[res] = rect
+
+    def _get_card_img(self, res):
+        if res not in self._img_cache:
+            img = pygame.image.load(res.value).convert_alpha()
+            img = pygame.transform.smoothscale(img, (self.card_w, self.card_h))
+            self._img_cache[res] = img
+        return self._img_cache[res]
+
+    def _total(self):
+        return sum(self.counts.values())
+
+    def _clear_backup(self):
+        for rect in self.backup_rects:
+            self.gameui.ui_screen.fill((0, 0, 0, 0), rect)
+            self.gameui.addRenderBoxes([rect])
+        self.backup_rects = []
+
+    def _update_anims(self):
+        for res in list(self.anims.keys()):
+            self.anims[res]["frame"] += 1
+            if self.anims[res]["frame"] >= self.anim_duration:
+                del self.anims[res]
+
+    def render(self):
+        self._update_anims()
+        self._clear_backup()
+        mouse_pos = pygame.mouse.get_pos()
+        font = pygame.font.Font(None, 30)
+
+        for res in self.available_resources:
+            self._render_resource_stack(res, mouse_pos)
+
+        # 总数提示
+        total = self._total()
+        hint_text = f"Select {self.max_total} resource(s)" if self.max_total is not None \
+                    else f"Select trade resource(s)"
+        hint = font.render(hint_text, False, (0, 0, 0))
+        hint_rect = hint.get_rect(center=(self.gameui.screen_width / 2,
+                                          self.gameui.screen_height * 0.42))
+        self.backup_rects.append(hint_rect.inflate(5, 5))
+        self.gameui.ui_screen.blit(hint, hint_rect)
+        self.gameui.addRenderBoxes([hint_rect])
+
+        # 确定按钮
+        ok_text = font.render("OK", False, (0, 0, 0))
+        ok_rect = ok_text.get_rect(center=(self.gameui.screen_width / 2,
+                                           self.gameui.screen_height - 35))
+        button_rect = ok_rect.inflate(40, 18)
+        self.button_rect = button_rect
+        color = (30, 200, 30) if (total > 0 and button_rect.collidepoint(mouse_pos)) \
+                else (200, 200, 200) if total > 0 else (120, 120, 120)
+        pygame.draw.rect(self.gameui.ui_screen, color, button_rect, border_radius=12)
+        self.gameui.ui_screen.blit(ok_text, ok_rect)
+        self.backup_rects.append(button_rect.inflate(5, 5))
+        self.gameui.addRenderBoxes([button_rect])
+
+    def _render_resource_stack(self, res, mouse_pos):
+        base = self.resource_rects[res]
+        count = self.counts[res]
+        anim = self.anims.get(res)
+
+        # 正常显示的卡数量（排除 add 动画正在落下的那张）
+        normal_count = count
+        if anim and anim["type"] == "add":
+            normal_count -= 1
+
+        # ---- 正常卡 / 半透明占位 ----
+        if count == 0 and not anim:
+            img = self._get_card_img(res).copy()
+            img.set_alpha(200)
+            rect = img.get_rect(center=base.center)
+            self._blit(img, rect)
+        else:
+            for i in range(normal_count):
+                img = self._get_card_img(res)
+                rect = img.get_rect(center=(base.centerx, base.centery + i * self.stack_offset))
+                self._blit(img, rect)
+
+        # ---- 动画卡 ----
+        if anim:
+            if anim["type"] == "add":
+                i = count - 1
+            else:
+                i = count
+            target_y = base.centery + i * self.stack_offset
+            progress = anim["frame"] / self.anim_duration
+
+            if anim["type"] == "add":
+                # 加速落下
+                ease = progress * progress
+                y = target_y - self.drop_height * (1 - ease)
+                # 前 10 帧渐显
+                if anim["frame"] <= self.fade_frames:
+                    alpha = int(255 * anim["frame"] / self.fade_frames)
+                else:
+                    alpha = 255
+            else:
+                # 减速上移
+                ease = 1 - (1 - progress) ** 2
+                y = target_y - self.drop_height * ease
+                # 最后 10 帧渐隐
+                remaining = self.anim_duration - anim["frame"]
+                if remaining <= self.fade_frames:
+                    alpha = max(0, int(255 * remaining / self.fade_frames))
+                else:
+                    alpha = 255
+
+            img = self._get_card_img(res).copy()
+            img.set_alpha(alpha)
+            rect = img.get_rect(center=(base.centerx, y))
+            self._blit(img, rect)
+
+        # ---- 计数 ×N ----
+        if count > 1:
+            big_font = pygame.font.Font(None, 40)
+            label = big_font.render(f"×{count}", False, (0, 0, 0))
+            label_rect = label.get_rect(center=(base.centerx, base.bottom + 30))
+            self.backup_rects.append(label_rect.inflate(5, 5))
+            self.gameui.ui_screen.blit(label, label_rect)
+            self.gameui.addRenderBoxes([label_rect])
+
+        # ---- 悬停高亮 ----
+        if base.collidepoint(mouse_pos):
+            highlight_rect = base.inflate(0, self.stack_offset * max(0, count - 1))
+            highlight_rect = highlight_rect.move(0, self.stack_offset / 2 * max(0, count - 1))
+            pygame.draw.rect(self.gameui.ui_screen, (30, 200, 30),
+                             highlight_rect, 3, 5)
+            self.gameui.addRenderBoxes([highlight_rect])
+
+    def _blit(self, img, rect):
+        self.backup_rects.append(rect.inflate(5, 5))
+        self.gameui.ui_screen.blit(img, rect)
+        self.gameui.addRenderBoxes([rect])
+
+    def mouseDownEvent(self, event) -> tuple[bool, list]:
+        # 确定按钮
+        if (event.button == LEFT_BUTTON and self.button_rect
+                and self.button_rect.collidepoint(event.pos)):
+            if self._total() > 0:
+                selected = []
+                for res in self.available_resources:
+                    selected.extend([res] * self.counts[res])
+                success, animations = self.stage.choose(selected)
+                if success:
+                    self._clear_backup()
+                    return True, animations
+            return False, None
+
+        # 资源位置：左键 +1 / 右键 -1
+        for res in self.available_resources:
+            if not self.resource_rects[res].collidepoint(event.pos):
+                continue
+
+            if event.button == 1:
+                if self.counts[res] >= self.max_per_resource:
+                    return False, None
+                if self.max_total is not None and self._total() + 1 > self.max_total:
+                    return False, None
+                self.counts[res] += 1
+                self.anims[res] = {"type": "add", "frame": 0}   # 覆盖旧动画
+
+            elif event.button == 3:
+                if self.counts[res] <= 0:
+                    return False, None
+                self.counts[res] -= 1
+                self.anims[res] = {"type": "remove", "frame": 0}
+
+            return False, None
+
+        return False, None
