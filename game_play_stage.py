@@ -323,7 +323,7 @@ class DiscardResourceStage(stage.Stage):
 
     def choose(self, input: list) -> tuple[bool, list]:
         if self.discard_resource_num > 0:
-            if len(input) <= self.discard_resource_num:
+            if len(input) == self.discard_resource_num:
                 animations = []
                 delay_frame = 0
                 for resource_card in input:
@@ -378,6 +378,10 @@ class MainStage(stage.Stage):
         self.last_stage = last_stage
         self.substage = self.Substage.WAITING
         self.dev_card = None
+
+        # Bank trade数据
+        self.trade_resources = None
+        self.num_resources = 0
 
     def options(self) -> tuple[stage.OptionType, list]:
         if self.substage == self.Substage.WAITING:
@@ -445,14 +449,13 @@ class MainStage(stage.Stage):
             else:
                 return stage.OptionType.SLOT, cities
         elif self.substage == self.Substage.TRADE_WITH_BANK:
-            # TODO 选择和bank交易的资源卡牌
-            pass
+            return stage.OptionType.RESOURCE_CARD_IN_HAND, self.player.resource_cards
         elif self.substage == self.Substage.TRADE_WITH_BANK_2:
-            # TODO 选择获取bank的资源卡牌
-            pass
+            available_resources = [k for k, v in self.trade_resources.items() if v == 0]
+            available_resources.insert(0, self.num_resources)
+            return stage.OptionType.RESOURCE, available_resources
         elif self.substage == self.Substage.TRADE_WITH_PLAYER:
-            # TODO 选择交易的资源卡牌
-            pass
+            return stage.OptionType.RESOURCE_CARD_IN_HAND, self.player.resource_cards
         elif self.substage == self.Substage.TRADE_WITH_PLAYER_2:
             # TODO 选择需要的资源卡牌
             pass
@@ -483,7 +486,8 @@ class MainStage(stage.Stage):
                         return False, None
                     else:
                         return True, [ animation.DevCardAnimation(self.player_id, dev_card, True, self.gameui)]
-                case self.Substage.BUILD_ROAD | self.Substage.BUILD_CITY | self.Substage.BUILD_SETTLEMENT | self.Substage.END:
+                case self.Substage.BUILD_ROAD | self.Substage.BUILD_CITY | self.Substage.BUILD_SETTLEMENT | \
+                     self.Substage.TRADE_WITH_BANK | self.Substage.TRADE_WITH_PLAYER | self.Substage.END:
                     self.substage = input[0]
                     return True, []
                 case self.Substage.USE_DEV_CARD:
@@ -492,7 +496,6 @@ class MainStage(stage.Stage):
                     else:
                         self.substage = input[0]
                         return True, []
-                #TODO 处理其它选项
                 case _:
                     raise RuntimeError(f"未知选项{input[0]}")
         elif self.substage == self.Substage.BUILD_ROAD:
@@ -537,6 +540,51 @@ class MainStage(stage.Stage):
 
             self.dev_card = dev_card
             return True, [ animation.DevCardAnimation(self.player_id, dev_card, False, self.gameui) ]
+        elif self.substage == self.Substage.TRADE_WITH_BANK:
+            trade_resource_count = {
+                game.ResourceCard.WOOD: 0,
+                game.ResourceCard.BRICK: 0,
+                game.ResourceCard.WOOL: 0,
+                game.ResourceCard.WHEAT: 0,
+                game.ResourceCard.ORE: 0
+            }
+            for resource in input:
+                trade_resource_count[resource] += 1
+
+            if all(v != 0 for v in trade_resource_count.values()):
+                # 全部资源都有的话，拒绝交换资源
+                return False, None
+
+            self.num_resources = 0
+            for resource, count in trade_resource_count.items():
+                if count % self.player.trade_rates[resource] != 0:
+                    return False, None
+                self.num_resources += count // self.player.trade_rates[resource]
+
+            self.trade_resources = trade_resource_count
+            self.substage = self.Substage.TRADE_WITH_BANK_2
+            return True, []
+        elif self.substage == self.Substage.TRADE_WITH_BANK_2:
+            if len(input) != self.num_resources:
+                return False, None
+
+            animations = []
+            player_x, player_y, _, _ = self.player.pannel_pos.move(100, 75)
+            bank_x, bank_y = self.gameui.resource_card_rect.center
+            delay_frame = 0
+            for resource, count in self.trade_resources.items():
+                for _ in range(0, count):
+                    self.player.resource_cards.remove(resource)
+                    animations.append(animation.ResourceCardAnimation(resource, (player_x, player_y), (bank_x, bank_y), self.gameui, delay=delay_frame))
+                    delay_frame += 3
+
+            for resource in input:
+                self.katan.giveResource(self.player_id, resource)
+                animations.append(animation.ResourceCardAnimation(resource, (bank_x, bank_y), (player_x, player_y), self.gameui, delay=delay_frame))
+                delay_frame += 3
+
+            self.substage = self.Substage.WAITING
+            return True, animations
         else:#TODO 处理trade的阶段
             pass
 

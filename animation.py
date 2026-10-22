@@ -361,7 +361,7 @@ class DevCardAnimation(Animation):
         self.show_card_pos = (gameui.screen_width / 2, gameui.screen_height / 2 )
         self.is_build_dev = is_build_dev
         if is_build_dev:
-            self.start_pos = gameui.resource_card_rect.center
+            self.start_pos = gameui.dev_card_rect.center
             x, y, _, _ = gameui.katan.players[player_id].pannel_pos.move(100, 75)
             self.end_pos = (x, y)
         else:

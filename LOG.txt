@@ -1,6 +1,5 @@
-# main stage的dev card的打出和本回合抽取的dev card禁止打出的限制
 
-# 继续完成main stage(trade)
+# 继续完成main stage(player trade)
 
 # 完成游戏结束判定的逻辑
 
@@ -19,4 +18,4 @@
 # Thinking的提示改成正在执行的阶段，以便于理解在干什么
 
 BUG
-# player_ui.SelectResourceCard在快速左键然后右键时，高亮框清除不完全
+# score_board_ui.SelectResourceCard在快速左键然后右键时并有多张选择的情况下，高亮框清除不完全

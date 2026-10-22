@@ -23,6 +23,7 @@ class MonopolyStage(stage.Stage):
             return stage.OptionType.NONE, None
 
         return stage.OptionType.RESOURCE, [
+            1,
             game.ResourceCard.WOOD,
             game.ResourceCard.BRICK,
             game.ResourceCard.WHEAT,
@@ -129,6 +130,7 @@ class InventionStage(stage.Stage):
             return stage.OptionType.NONE, None
         
         return stage.OptionType.RESOURCE, [
+            2,
             game.ResourceCard.WOOD,
             game.ResourceCard.BRICK,
             game.ResourceCard.WHEAT,

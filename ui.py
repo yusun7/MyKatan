@@ -1,7 +1,6 @@
 import pygame
 import game
 import math
-import random
 
 def rect_from_points(p1, p2, padding:int = 5) -> pygame.Rect:
     x1, y1 = p1
@@ -38,9 +37,10 @@ class GameUi:
         self.action_player = 0
         self.score_boards = self.initScoreBoards()
         self.resource_card_rect = None
+        self.dev_card_rect = None
 
     def initScoreBoards(self) -> list:
-        import player_ui
+        import score_board_ui
         pannelPositions = [pygame.Rect(5, 5, 200, 150),
                       pygame.Rect(self.screen_width - 205, 5, 200, 150),
                       pygame.Rect(self.screen_width - 205, self.screen_height - 155, 200, 150),
@@ -49,7 +49,7 @@ class GameUi:
         score_boards = []
         for i, player in enumerate(self.katan.players):
             player.pannel_pos = pannelPositions[(i + player_pos) % 4]
-            score_boards.append(player_ui.ScoreBoard(i, self, pannelPositions[(i + player_pos) % 4]))
+            score_boards.append(score_board_ui.ScoreBoard(i, self, pannelPositions[(i + player_pos) % 4]))
 
         return score_boards
 
@@ -201,6 +201,13 @@ class GameUi:
         self.resource_card_rect.center = (self.screen_width - 80, self.screen_height / 2 - 75)
         self.addRenderBoxes([self.resource_card_rect])
         self.screen.blit(img, self.resource_card_rect)
+
+        img = pygame.image.load(f"picture/development_back.png").convert_alpha()
+        img = pygame.transform.smoothscale(img, (84, 124.5))
+        self.dev_card_rect = img.get_rect()
+        self.dev_card_rect.center = (self.screen_width - 80, self.screen_height / 2 + 100)
+        self.addRenderBoxes([self.dev_card_rect])
+        self.screen.blit(img, self.dev_card_rect)
 
     def renderActionPlayerReminder(self, player_id: int):
         if player_id != self.action_player:

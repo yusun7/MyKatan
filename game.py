@@ -15,6 +15,13 @@ class ResourceCard(Enum):
     WOOL = "picture/wool.png"
     ORE = "picture/ore.png"
 
+    def __lt__(self, other):
+        if not isinstance(other, ResourceCard):
+            return NotImplemented
+
+        order = list(ResourceCard)
+        return order.index(self) < order.index(other)
+
 class Terrian(Enum):
     UNKNOWN = ("", None)
     FOREST = ("picture/forest.png", ResourceCard.WOOD)
@@ -112,6 +119,13 @@ class Player:
         self.vp = 0
         self.is_longest_road = False
         self.is_largest_army = False
+        self.trade_rates = {
+            ResourceCard.WOOD: 4,
+            ResourceCard.BRICK: 4,
+            ResourceCard.WOOL: 4,
+            ResourceCard.WHEAT: 4,
+            ResourceCard.ORE: 4
+        }
         if id == 0:
             self.color = (234,127,46)
         elif id == 1:
@@ -344,11 +358,12 @@ class Katan:
             return slot2, slot1
 
     def setSettlement(self, player_id:int, slot:Slot, ignoreConnect = False) -> Slot:
+        player = self.players[player_id]
         num_wood = 0
         num_brick = 0
         num_wheat = 0
         num_wool = 0
-        for resource in self.players[player_id].resource_cards:
+        for resource in player.resource_cards:
             match resource:
                 case ResourceCard.WOOD:
                     num_wood += 1
@@ -363,7 +378,7 @@ class Katan:
         if not ignoreConnect and (num_wood == 0 or num_brick == 0 or num_wheat == 0 or num_wool == 0):
             # 资源不足
             return None
-        elif self.players[player_id].settlements == 0:
+        elif player.settlements == 0:
             # 聚居地达到上限
             return None
         else:
@@ -376,13 +391,31 @@ class Katan:
             hasNeighbor = self.hasNeighborBuilding(slot)
 
             if connect and not hasNeighbor and slot.build_settlement(player_id):
-                self.players[player_id].settlements = self.players[player_id].settlements - 1
-                self.players[player_id].vp = self.players[player_id].vp + 1
+                player.settlements -= 1
+                player.vp += 1
+                match slot.port:
+                    case Port.GENERAL:
+                        for resource in player.trade_rates:
+                            if player.trade_rates[resource] == 4:
+                                player.trade_rates[resource] = 3
+                    case Port.WOOD:
+                        player.trade_rates[ResourceCard.WOOD] = 2
+                    case Port.BRICK:
+                        player.trade_rates[ResourceCard.BRICK] = 2
+                    case Port.WOOL:
+                        player.trade_rates[ResourceCard.WOOL] = 2
+                    case Port.WHEAT:
+                        player.trade_rates[ResourceCard.WHEAT] = 2
+                    case Port.ORE:
+                        player.trade_rates[ResourceCard.ORE] = 2
+                    case _:
+                        pass
+                            
                 if not ignoreConnect:
-                    self.players[player_id].resource_cards.remove(ResourceCard.WOOD)
-                    self.players[player_id].resource_cards.remove(ResourceCard.BRICK)
-                    self.players[player_id].resource_cards.remove(ResourceCard.WHEAT)
-                    self.players[player_id].resource_cards.remove(ResourceCard.WOOL)
+                    player.resource_cards.remove(ResourceCard.WOOD)
+                    player.resource_cards.remove(ResourceCard.BRICK)
+                    player.resource_cards.remove(ResourceCard.WHEAT)
+                    player.resource_cards.remove(ResourceCard.WOOL)
                 return slot
             else:
                 return None
