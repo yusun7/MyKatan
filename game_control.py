@@ -11,8 +11,8 @@ class GameControl:
     def __init__(self, num_player: int):
         self.katan = game.Katan(num_player)
         self.gameui = ui.GameUi(self.katan)
-        self.current_stage = game_play_stage.InitialSelectSettlementRound1Stage(self.gameui, 0)
-        # self.current_stage = game_play_stage.MainStage(self.gameui, 0) #TODO test
+        #self.current_stage = game_play_stage.InitialSelectSettlementRound1Stage(self.gameui, 0)
+        self.current_stage = game_play_stage.MainStage(self.gameui, 0) #TODO test
         self.option_type = stage.OptionType.NONE
         self.option_ui = None
         self.updateAll = True
@@ -28,6 +28,7 @@ class GameControl:
         self.katan.players[0].development_cards.extend([game.DevelopmentCard.KNIGHT, game.DevelopmentCard.INVENTION, game.DevelopmentCard.ROAD_BUILDING, game.DevelopmentCard.MONOPOLY, game.DevelopmentCard.VICTORY_POINT])
         #self.katan.players[0].development_cards.extend([game.DevelopmentCard.VICTORY_POINT])
         self.katan.players[1].development_cards.extend([game.DevelopmentCard.KNIGHT, game.DevelopmentCard.INVENTION, game.DevelopmentCard.ROAD_BUILDING, game.DevelopmentCard.MONOPOLY, game.DevelopmentCard.VICTORY_POINT])
+        self.katan.players[1].resource_cards.extend([game.ResourceCard.ORE for _ in range(3)])
 
 
     def run(self):
@@ -116,6 +117,17 @@ class GameControl:
                 self.gameui.score_boards[player_id].resource_card_pannel.selectBankTradeResourceCard("Choose resources trade with bank", self.current_stage)
                 self.gameui.score_boards[player_id].activateResourcePannel()
                 self.option_ui = self.gameui.score_boards[player_id].resource_card_pannel
+            elif isinstance(self.current_stage, game_play_stage.MainStage) and \
+                 self.current_stage.substage == game_play_stage.MainStage.Substage.TRADE_WITH_PLAYER:
+                player_id = self.current_stage.player_id
+                self.gameui.score_boards[player_id].resource_card_pannel.selectResourceCard(None, "Choose resources trade with player", self.current_stage)
+                self.gameui.score_boards[player_id].activateResourcePannel()
+                self.option_ui = self.gameui.score_boards[player_id].resource_card_pannel
+            elif isinstance(self.current_stage, game_play_stage.PlayerTradeStage):
+                player_id = self.current_stage.player_id
+                self.gameui.score_boards[player_id].resource_card_pannel.selectResourceCard(None, "Choose resources trade with player", self.current_stage)
+                self.gameui.score_boards[player_id].activateResourcePannel()
+                self.option_ui = self.gameui.score_boards[player_id].resource_card_pannel
         elif option_type == stage.OptionType.PLAYER:
             self.option_ui = player_ui.SelectPlayerButton(self.current_stage.player_id, self.gameui, options, self.current_stage)
         elif option_type == stage.OptionType.MAIN_STEP:
@@ -128,6 +140,13 @@ class GameControl:
             self.option_ui = self.gameui.score_boards[player_id].dev_card_pannel
         elif option_type == stage.OptionType.RESOURCE:
             self.option_ui = player_ui.SelectResourceCard(self.current_stage.player_id, options[1:], self.gameui, self.current_stage, max_total=options[0])
+        elif option_type == stage.OptionType.TRADE_OFFER:
+            if isinstance(self.current_stage, game_play_stage.PlayerTradeStage):
+                self.option_ui = main_stage_player_ui.TradeOfferUi(self.current_stage.offer_player_id, self.current_stage.player_id, self.gameui, options, self.current_stage)
+            elif isinstance(self.current_stage, game_play_stage.PlayerTradeAcceptStage):
+                self.option_ui = main_stage_player_ui.TradeOfferUi(self.current_stage.offer_player_id, self.current_stage.player_id, self.gameui, options, self.current_stage, allow_counter_trade=False)
+            else:
+                raise RuntimeError("只有在PlayerTradeStage阶段有TradeOfferUi")
         else:
             raise RuntimeError(f"未实现的玩家选项界面：{option_type.name}")
 

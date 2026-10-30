@@ -233,7 +233,7 @@ class SelectPlayerResourceCards(player_ui.PlayerUi):
 
             # 如果确认按钮存在并点在确认按钮上
             if self.tip_text and self.button_rect.collidepoint(event.pos):
-                if self.is_bank_trade or len(self.selected_card_indexes) == self.num_card:
+                if self.is_bank_trade or self.num_card == None or len(self.selected_card_indexes) == self.num_card:
                     resource_cards = []
                     for card_index in self.selected_card_indexes:
                         resource_cards.append(self.player.resource_cards[card_index])
@@ -251,6 +251,7 @@ class SelectPlayerResourceCards(player_ui.PlayerUi):
                         self.tip_text = None
                         self.stage = None
                         self.num_card = 0
+                        self.is_bank_trade = False
                         self.selected_card_indexes.clear()
                         self.toggleActive()
 
@@ -284,6 +285,7 @@ class SelectPlayerResourceCards(player_ui.PlayerUi):
                 self.tip_text = None
                 self.stage = None
                 self.num_card = 0
+                self.is_bank_trade = False
                 self.selected_card_indexes.clear()
                 return True
 
@@ -306,7 +308,7 @@ class SelectPlayerResourceCards(player_ui.PlayerUi):
             return
         elif select_card_index in self.selected_card_indexes:
             self.selected_card_indexes.remove(select_card_index)
-        elif len(self.selected_card_indexes) < self.num_card:
+        elif self.num_card == None or len(self.selected_card_indexes) < self.num_card:
             self.selected_card_indexes.append(select_card_index)
 
     def _select_card_bank_trade(self, select_card_index: int):

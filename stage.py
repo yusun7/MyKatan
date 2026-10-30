@@ -14,6 +14,7 @@ class OptionType(Enum):
     PLAYER = 7
     MAIN_STEP = 8
     RESOURCE = 9 # options格式：[resource数量, resource1, resource2, ...]
+    TRADE_OFFER = 10
 
 class Option:
     def __init__(self, type: OptionType, options: list, multi_choice = False):

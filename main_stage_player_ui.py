@@ -49,7 +49,6 @@ class MainStageUi(player_ui.PlayerUi):
         self.trade_bank_button_rect = self.trade_bank_button_text_rect.inflate(40, 20)
         self.trade_bank_button_active = False
 
-        font = pygame.font.Font(None, 20)
         self.trade_player_button_text = font.render("Trade with Player", False, (0,0,0))
         self.trade_player_button_text_rect = self.trade_player_button_text.get_rect(center=(self.gameui.screen_width / 2 + 100, self.gameui.screen_height / 2 + 50))
         self.trade_player_button_rect = self.trade_player_button_text_rect.inflate(40, 20)
@@ -114,6 +113,7 @@ class MainStageUi(player_ui.PlayerUi):
                 self.gameui.addRenderBoxes([self.dev_card_rect])
                 self.gameui.screen.blit(self.dev_card_img, self.dev_card_rect)
 
+        # 没手牌资源时，resource_card_pannel不会保持激活状态
         if score_board.resource_card_pannel.active:
             trade_bank_button_hover = self.trade_bank_button_rect.collidepoint(mouse_pos)
             self.trade_bank_button_active = score_board.resource_card_pannel.active
@@ -126,6 +126,7 @@ class MainStageUi(player_ui.PlayerUi):
             pygame.draw.rect(self.gameui.ui_screen, (0,0,0,0), self.trade_bank_button_rect.inflate(5, 5))
             self.gameui.addRenderBoxes([self.trade_bank_button_rect.inflate(5, 5)])
 
+        # 没手牌资源时，resource_card_pannel不会保持激活状态
         if score_board.resource_card_pannel.active:
             trade_player_button_hover = self.trade_player_button_rect.collidepoint(mouse_pos)
             self.trade_player_button_active = score_board.resource_card_pannel.active
@@ -185,7 +186,12 @@ class MainStageUi(player_ui.PlayerUi):
         elif self.trade_bank_button_rect.collidepoint(event.pos) and game_play_stage.MainStage.Substage.TRADE_WITH_BANK in self.options:
             success, animations = self.stage.choose([game_play_stage.MainStage.Substage.TRADE_WITH_BANK])
             if success:
-                self.cleanup_ui
+                self.cleanup_ui()
+                return True, animations
+        elif self.trade_player_button_rect.collidepoint(event.pos) and game_play_stage.MainStage.Substage.TRADE_WITH_PLAYER in self.options:
+            success, animations = self.stage.choose([game_play_stage.MainStage.Substage.TRADE_WITH_PLAYER])
+            if success:
+                self.cleanup_ui()
                 return True, animations
         elif self.end_button_rect.collidepoint(event.pos) and game_play_stage.MainStage.Substage.END in self.options:
             success, animations = self.stage.choose([game_play_stage.MainStage.Substage.END])
@@ -229,3 +235,172 @@ class MainStageUi(player_ui.PlayerUi):
         outline_surf.blit(img, (pad, pad))
 
         return outline_surf
+
+class TradeOfferUi(player_ui.PlayerUi):
+    def __init__(self, trade_player_id: int, player_id: int, game_ui: ui.GameUi, options:list[dict[game.ResourceCard, int]], stage: stage.Stage, allow_counter_trade: bool = True):
+        self.trade_player_id = trade_player_id
+        self.player_id = player_id
+        self.gameui = game_ui
+        if len(options) != 2:
+            raise RuntimeError("TradeOfferUi需要options为两个Resource的dict")
+        self.trade_out_resources = options[0]
+        self.trade_in_resources = options[1]
+        self.stage = stage
+        self.allow_counter_trade = allow_counter_trade
+        self.need_update= True
+
+        self.backup_rects = [] # 被按钮遮盖部分的位置
+
+        font = pygame.font.Font(None, 20)
+        self.accept_button_text = font.render("Accept", False, (0,0,0))
+        self.accept_button_text_rect = self.accept_button_text.get_rect(center=(self.gameui.screen_width / 2 - 150, self.gameui.screen_height / 2 + 50))
+        self.accept_button_rect = self.accept_button_text_rect.inflate(40, 20)
+
+        self.counteroffer_button_text = font.render("Counteroffer", False, (0,0,0))
+        self.counteroffer_button_text_rect = self.counteroffer_button_text.get_rect(center=(self.gameui.screen_width / 2, self.gameui.screen_height / 2 + 50))
+        self.counteroffer_button_rect = self.counteroffer_button_text_rect.inflate(40, 20)
+
+        self.refuse_button_text = font.render("Refuse", False, (0,0,0))
+        self.refuse_button_text_rect = self.refuse_button_text.get_rect(center=(self.gameui.screen_width / 2 + 150, self.gameui.screen_height / 2 + 50))
+        self.refuse_button_rect = self.refuse_button_text_rect.inflate(40, 20)
+
+    def __del__(self):
+        self.cleanup_ui()
+
+    def render(self):
+        self.cleanup_ui()
+
+        player_color = self.gameui.katan.players[self.player_id].color
+        hover_color = (30, 200, 30)
+        mouse_pos = pygame.mouse.get_pos()
+        title_font = pygame.font.Font(None, 40)
+
+        # ---- 左组：Trade Out ----
+        self._render_resource_group(
+            self.trade_out_resources,
+            center_x=self.gameui.screen_width * 0.3,
+            center_y=self.gameui.screen_height * 0.4,
+            title="Trade Out",
+            title_font=title_font,
+            max_width=self.gameui.screen_width * 0.35,
+        )
+
+        # ---- 右组：Trade In ----
+        self._render_resource_group(
+            self.trade_in_resources,
+            center_x=self.gameui.screen_width * 0.7,
+            center_y=self.gameui.screen_height * 0.4,
+            title="Trade In",
+            title_font=title_font,
+            max_width=self.gameui.screen_width * 0.35,
+        )
+
+        # ---- 高亮交易对象的面板 ----
+        target_player = self.gameui.katan.players[self.trade_player_id]
+        target_rect = target_player.pannel_pos
+        pygame.draw.rect(self.gameui.ui_screen, (30, 200, 30), target_rect, 4, 10)
+        self.backup_rects.append(target_rect.inflate(10, 10))
+        self.gameui.addRenderBoxes([target_rect])
+
+        # ---- 文字提示（在两组卡牌上方居中） ----
+        hint = title_font.render(f"Trade offer from Player {self.trade_player_id}",
+                                False, player_color)
+        hint_rect = hint.get_rect(center=(self.gameui.screen_width / 2,
+                                        self.gameui.screen_height * 0.15))
+        self.gameui.ui_screen.blit(hint, hint_rect)
+        self.backup_rects.append(hint_rect.inflate(10, 6))
+        self.gameui.addRenderBoxes([hint_rect])
+    
+        # ---- 按钮 ----
+        pygame.draw.rect(self.gameui.ui_screen, hover_color if self.accept_button_rect.collidepoint(mouse_pos) else player_color, self.accept_button_rect, border_radius = 10)
+        pygame.draw.rect(self.gameui.ui_screen, (0, 0, 0), self.accept_button_rect, 2, border_radius = 10)
+        self.gameui.ui_screen.blit(self.accept_button_text, self.accept_button_text_rect)
+        self.backup_rects.append(self.accept_button_rect.inflate(5, 5))
+        self.gameui.addRenderBoxes([self.accept_button_rect])
+
+        pygame.draw.rect(self.gameui.ui_screen, hover_color if self.refuse_button_rect.collidepoint(mouse_pos) else player_color, self.refuse_button_rect, border_radius = 10)
+        pygame.draw.rect(self.gameui.ui_screen, (0, 0, 0), self.refuse_button_rect, 2, border_radius = 10)
+        self.gameui.ui_screen.blit(self.refuse_button_text, self.refuse_button_text_rect)
+        self.backup_rects.append(self.refuse_button_rect.inflate(5, 5))
+        self.gameui.addRenderBoxes([self.refuse_button_rect])
+
+        if self.allow_counter_trade and len(self.gameui.katan.players[self.player_id].resource_cards) > 0:
+            pygame.draw.rect(self.gameui.ui_screen, hover_color if self.counteroffer_button_rect.collidepoint(mouse_pos) else player_color, self.counteroffer_button_rect, border_radius = 10)
+            pygame.draw.rect(self.gameui.ui_screen, (0, 0, 0), self.counteroffer_button_rect, 2, border_radius = 10)
+            self.gameui.ui_screen.blit(self.counteroffer_button_text, self.counteroffer_button_text_rect)
+            self.backup_rects.append(self.counteroffer_button_rect.inflate(5, 5))
+            self.gameui.addRenderBoxes([self.counteroffer_button_rect])
+
+    def mouseDownEvent(self, event) -> tuple[bool, list]:
+        if event.button != LEFT_BUTTON:
+            return False, None
+
+        if self.accept_button_rect.collidepoint(event.pos):
+            success, animations = self.stage.choose([True])
+            if success:
+                return True, animations
+        elif self.counteroffer_button_rect.collidepoint(event.pos):
+            success, animations = self.stage.choose([game_play_stage.PlayerTradeStage.Substage.COUNTER_OFFER])
+            if success:
+                return True, animations
+        elif self.refuse_button_rect.collidepoint(event.pos):
+            success, animations = self.stage.choose([False])
+            if success:
+                return True, animations
+
+        return False, None
+
+    def cleanup_ui(self):
+        for rect in self.backup_rects:
+            self.gameui.ui_screen.fill((0,0,0,0), rect)
+            self.gameui.addRenderBoxes([rect])
+        self.backup_rects = []
+
+    def _render_resource_group(self, resources, center_x, center_y, title,
+                            title_font, max_width):
+        card_w, card_h = 90, 120
+        gap = 10
+
+        # ---- 标题 ----
+        title_surf = title_font.render(title, False, (0, 0, 0))
+        title_rect = title_surf.get_rect(center=(center_x, center_y - card_h / 2 - 40))
+        self.gameui.ui_screen.blit(title_surf, title_rect)
+        self.backup_rects.append(title_rect.inflate(10, 10))
+        self.gameui.addRenderBoxes([title_rect])
+
+        # ---- 展开成卡牌列表（按 dict 顺序，同类挨着） ----
+        cards = []
+        for res, count in resources.items():
+            cards.extend([res] * count)
+
+        if not cards:
+            empty = title_font.render("—", False, (120, 120, 120))
+            empty_rect = empty.get_rect(center=(center_x, center_y))
+            self.gameui.ui_screen.blit(empty, empty_rect)
+            self.backup_rects.append(empty_rect.inflate(10, 10))
+            self.gameui.addRenderBoxes([empty_rect])
+            return
+
+        n = len(cards)
+
+        # ---- 动态间距 ----
+        ideal_spacing = card_w + gap
+        total_ideal = ideal_spacing * (n - 1) + card_w
+
+        if total_ideal <= max_width:
+            spacing = ideal_spacing
+        else:
+            spacing = (max_width - card_w) / (n - 1) if n > 1 else 0
+
+        total_w = spacing * (n - 1) + card_w
+        start_x = center_x - total_w / 2 + card_w / 2
+
+        # ---- 逐张绘制 ----
+        for i, res in enumerate(cards):
+            img = pygame.image.load(res.value).convert_alpha()
+            img = pygame.transform.smoothscale(img, (card_w, card_h))
+            rect = img.get_rect(center=(start_x + i * spacing, center_y))
+
+            self.gameui.ui_screen.blit(img, rect)
+            self.backup_rects.append(rect.inflate(10, 10))
+            self.gameui.addRenderBoxes([rect])

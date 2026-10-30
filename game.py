@@ -512,6 +512,8 @@ class Katan:
             self.players[player_id].resource_cards.remove(ResourceCard.WOOL)
             self.players[player_id].resource_cards.remove(ResourceCard.WHEAT)
             self.players[player_id].resource_cards.remove(ResourceCard.ORE)
+            if dev_card == DevelopmentCard.VICTORY_POINT:
+                self.players[player_id] += 1
             return dev_card
 
     def setRobber(self, terrian_slot: TerrianSlot):

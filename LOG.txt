@@ -1,3 +1,4 @@
+# trade阶段的第一次选择需要检查选出的牌是否在玩家手牌存在
 
 # 继续完成main stage(player trade)
 
