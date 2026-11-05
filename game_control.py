@@ -1,4 +1,4 @@
-import dev_card_stage
+import animation
 import game
 import game_play_stage
 import main_stage_player_ui
@@ -18,17 +18,39 @@ class GameControl:
         self.updateAll = True
         self.hasUpdate = True
         self.animations = []
+        self.game_end = False
 
         # TODO test
+        self.katan.setSettlement(0, self.katan.slots[0][0], ignoreConnect=True)
+        self.katan.setSettlement(0, self.katan.slots[0][2], ignoreConnect=True)
+        self.katan.setSettlement(0, self.katan.slots[0][4], ignoreConnect=True)
+        self.katan.setSettlement(0, self.katan.slots[0][6], ignoreConnect=True)
         self.katan.players[0].resource_cards.extend([game.ResourceCard.BRICK for _ in range(4)])
         self.katan.players[0].resource_cards.extend([game.ResourceCard.WOOD for _ in range(4)])
         self.katan.players[0].resource_cards.extend([game.ResourceCard.WOOL for _ in range(3)])
         self.katan.players[0].resource_cards.extend([game.ResourceCard.WHEAT for _ in range(3)])
         self.katan.players[0].resource_cards.extend([game.ResourceCard.ORE for _ in range(3)])
         self.katan.players[0].development_cards.extend([game.DevelopmentCard.KNIGHT, game.DevelopmentCard.INVENTION, game.DevelopmentCard.ROAD_BUILDING, game.DevelopmentCard.MONOPOLY, game.DevelopmentCard.VICTORY_POINT])
-        #self.katan.players[0].development_cards.extend([game.DevelopmentCard.VICTORY_POINT])
+        self.katan.setSettlement(1, self.katan.slots[2][3], ignoreConnect=True)
         self.katan.players[1].development_cards.extend([game.DevelopmentCard.KNIGHT, game.DevelopmentCard.INVENTION, game.DevelopmentCard.ROAD_BUILDING, game.DevelopmentCard.MONOPOLY, game.DevelopmentCard.VICTORY_POINT])
+        self.katan.players[1].resource_cards.extend([game.ResourceCard.BRICK for _ in range(4)])
+        self.katan.players[1].resource_cards.extend([game.ResourceCard.WOOD for _ in range(4)])
+        self.katan.players[1].resource_cards.extend([game.ResourceCard.WOOL for _ in range(3)])
+        self.katan.players[1].resource_cards.extend([game.ResourceCard.WHEAT for _ in range(3)])
         self.katan.players[1].resource_cards.extend([game.ResourceCard.ORE for _ in range(3)])
+        self.katan.setSettlement(2, self.katan.slots[2][7], ignoreConnect=True)
+        self.katan.players[2].resource_cards.extend([game.ResourceCard.BRICK for _ in range(4)])
+        self.katan.players[2].resource_cards.extend([game.ResourceCard.WOOD for _ in range(4)])
+        self.katan.players[2].resource_cards.extend([game.ResourceCard.WOOL for _ in range(3)])
+        self.katan.players[2].resource_cards.extend([game.ResourceCard.WHEAT for _ in range(3)])
+        self.katan.players[2].resource_cards.extend([game.ResourceCard.ORE for _ in range(3)])
+        self.katan.players[2].development_cards.extend([game.DevelopmentCard.KNIGHT, game.DevelopmentCard.INVENTION, game.DevelopmentCard.ROAD_BUILDING, game.DevelopmentCard.MONOPOLY, game.DevelopmentCard.VICTORY_POINT])
+
+
+        self.katan.players[1].army_size = 2
+        self.katan.armyIncrease(1)
+        self.katan.players[0].army_size = 2
+        self.katan.armyIncrease(0)
 
 
     def run(self):
@@ -73,7 +95,7 @@ class GameControl:
                 if self.option_ui != score_board.dev_card_pannel:
                     score_board.dev_card_pannel.render()
 
-            # 没动画且不等待答复时，尝试进入下一个阶段
+            # 没动画且不等待答复且游戏未结束时，尝试进入下一个阶段
             if self.option_type == stage.OptionType.NONE and len(self.animations) == 0:
                 self.next()
 
@@ -87,8 +109,16 @@ class GameControl:
             pygame.time.Clock().tick(60)
 
     def next(self):
+        if self.katan.winner != -1:
+            self.animations.append(animation.GameOverAnimation(self.gameui))
+            self.option_ui = player_ui.GameOverUi(self.katan.winner, self.gameui)
+
+            # 游戏结束
+            return
+
         option_type, options = self.current_stage.options()
         if option_type == stage.OptionType.NONE:
+
             self.current_stage = self.current_stage.nextStage()
             print(f"Current stage: {type(self.current_stage).__name__}, substage: {self.current_stage.substage if hasattr(self.current_stage, 'substage') else self.current_stage.complete if hasattr(self.current_stage, 'complete') else 'None'}, player: {self.current_stage.player_id}")
             return

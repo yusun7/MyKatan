@@ -69,6 +69,18 @@ class Slot:
         self.port = Port.NONE
         self.position = (x, y)
 
+    # def __eq__(self, value):
+    #     if value == None:
+    #         return False
+
+    #     return self.position == value.position
+
+    # def __hash__(self):
+    #     return hash(self.position)
+
+    def __str__(self):
+        return f"({self.position[0]}, {self.position[1]})"
+
     def set_port(self, port:Port):
         self.port = port
 
@@ -93,10 +105,22 @@ class Road:
         self.slot1 = slot1
         self.slot2 = slot2
         self.player_id = player_id
-
+        
     def isSame(self, slot1: Slot, slot2: Slot):
         slot1, slot2 = Katan.orderSlots(slot1, slot2)
         return self.slot1 == slot1 and self.slot2 == slot2
+
+    def connected(self, road):
+        if road.player_id != self.player_id:
+            return False
+
+        connect_slot = None
+        if self.slot1 == road.slot1 or self.slot1 == road.slot2:
+            connect_slot = self.slot1
+        elif self.slot2 == road.slot1 or self.slot2 == road.slot2:
+            connect_slot = self.slot2
+
+        return connect_slot != None and (connect_slot.player_id == -1 or connect_slot.player_id == self.self.player_id)
 
 # 海岸线初始化数据
 class Shore:
@@ -118,7 +142,9 @@ class Player:
         self.pannel_pos = None
         self.vp = 0
         self.is_longest_road = False
+        self.road_length = 0
         self.is_largest_army = False
+        self.army_size = 0
         self.trade_rates = {
             ResourceCard.WOOD: 4,
             ResourceCard.BRICK: 4,
@@ -136,7 +162,13 @@ class Player:
             self.color = (195,195,195)
 
     def getScore(self) -> int:
-        return self.vp + (2 if self.is_largest_army else 0) + (2 if self.is_longest_road else 0)
+        score = self.vp + (2 if self.is_largest_army else 0) + (2 if self.is_longest_road else 0)
+        return score
+
+    def getRealScore(self) -> int:
+        score = self.vp + (2 if self.is_largest_army else 0) + (2 if self.is_longest_road else 0)
+        score += sum(1 for dev_card in self.development_cards if dev_card == DevelopmentCard.VICTORY_POINT)
+        return score
 
     def getNumWood(self) -> int:
         return self.resource_cards.count(ResourceCard.WOOD)
@@ -158,7 +190,8 @@ class Katan:
         if (num_player > 4):
             raise Exception("玩家数量不能大于4")
 
-        self.players = [Player(i) for i in range(4)]
+        self.num_player = num_player
+        self.players = [Player(i) for i in range(num_player)]
 
         #地形数据
         self.board = [[TerrianSlot(i, 0) for i in range(3)],
@@ -177,9 +210,13 @@ class Katan:
         self.roads = []
         self.shores = []
         self.development_cards = []
+        self.longest_road_player_id = None
+        self.largest_army_player_id = None
         self.robber_location = None
         self.generateTerrians()
         self.generateDevelopmentCards()
+
+        self.winner = -1
         
     def generateTerrians(self):
         terrianDeck = [Terrian.HILL, Terrian.HILL, Terrian.HILL, 
@@ -393,6 +430,7 @@ class Katan:
             if connect and not hasNeighbor and slot.build_settlement(player_id):
                 player.settlements -= 1
                 player.vp += 1
+                self.updateWinner()
                 match slot.port:
                     case Port.GENERAL:
                         for resource in player.trade_rates:
@@ -449,9 +487,10 @@ class Katan:
             return None
         else:
             if slot.build_city(player_id):
-                self.players[player_id].cities = self.players[player_id].cities - 1
-                self.players[player_id].settlements = self.players[player_id].settlements + 1
-                self.players[player_id].vp = self.players[player_id].vp + 1
+                self.players[player_id].cities -= 1
+                self.players[player_id].settlements += 1
+                self.players[player_id].vp += 1
+                self.updateWinner()
                 self.players[player_id].resource_cards.remove(ResourceCard.WHEAT)
                 self.players[player_id].resource_cards.remove(ResourceCard.WHEAT)
                 self.players[player_id].resource_cards.remove(ResourceCard.ORE)
@@ -513,7 +552,8 @@ class Katan:
             self.players[player_id].resource_cards.remove(ResourceCard.WHEAT)
             self.players[player_id].resource_cards.remove(ResourceCard.ORE)
             if dev_card == DevelopmentCard.VICTORY_POINT:
-                self.players[player_id] += 1
+                self.updateWinner()
+
             return dev_card
 
     def setRobber(self, terrian_slot: TerrianSlot):
@@ -665,3 +705,108 @@ class Katan:
                 result.add(key)
 
         return list(result)
+
+    # 指定玩家军队数量+1
+    # 当最大军队数量的玩家改变时，返回True，新最大军队数玩家id，旧最大军队数玩家id
+    def armyIncrease(self, player_id: int) -> tuple[bool, int, int]:
+        self.players[player_id].army_size += 1
+
+        if self.largest_army_player_id == None:
+            largest_army_player_id = None
+            largest_army_size = 2
+        else:
+            largest_army_player_id = self.largest_army_player_id
+            largest_army_size = self.players[largest_army_player_id].army_size
+
+        for player_id, player in enumerate(self.players):
+            if player.army_size > largest_army_size:
+                self.largest_army_player_id = player_id
+                if largest_army_player_id != None:
+                    self.players[largest_army_player_id].is_largest_army = False
+                self.players[player_id].is_largest_army = True
+                if player_id != largest_army_player_id:
+                    # 最大军队数玩家改变
+                    self.updateWinner()
+                    return True, player_id, largest_army_player_id
+                else:
+                    # 最大军队数玩家军队增多
+                    return False, None, None
+
+        # 最大军队数玩家不变
+        return False, None, None
+
+    # 更新每个玩家的道路长度，和最长道路玩家
+    # 当最长道路玩家改变时，返回True，新最长道路玩家id，旧最长道路玩家id
+    def updateLongestRoad(self) -> tuple[bool, int, int]:
+        old_longest_road_player = self.longest_road_player_id
+        new_longest_road_player = None
+        players_adj = [{} for _ in range(self.num_player)]
+        for road in self.roads:
+            players_adj[road.player_id].setdefault(road.slot1, []).append(road.slot2)
+            players_adj[road.player_id].setdefault(road.slot2, []).append(road.slot1)
+
+        def dfs(node: Slot, player_id: int, visited: list[Slot], longest_road: int) -> int:
+            longest_road = max(longest_road, len(visited) - 1)      # 边数 = 点数 - 1
+            if node not in players_adj[player_id] or (node.player_id != -1 and node.player_id != player_id):
+                return longest_road
+            
+            for nxt in players_adj[player_id][node]:
+                if nxt in visited:
+                    continue
+                visited.add(nxt)
+                longest_road = max(longest_road, dfs(nxt, player_id, visited, longest_road))
+                visited.remove(nxt)
+
+            return longest_road
+
+        for player_id, adj in enumerate(players_adj):
+            longest = 0
+            for start in adj:
+                longest = max(longest, dfs(start, player_id, {start}, 0))
+
+            self.players[player_id].road_length = longest
+
+            # 最长道路玩家的道路被截断，长度不足5。取消他的最长道路卡
+            if player_id == old_longest_road_player and \
+               self.players[player_id].road_length < 5:
+                self.longest_road_player_id = None
+                self.players[player_id].is_longest_road = False
+
+        if self.longest_road_player_id == None:
+            longest_road = 4
+        else:
+            longest_road = self.players[self.longest_road_player_id].road_length
+
+        # 寻找新的最长道路玩家
+        for player_id in range(self.num_player):
+            if self.players[player_id].road_length > longest_road:
+                longest_road = self.players[player_id].road_length
+                new_longest_road_player = player_id
+            elif self.players[player_id].road_length == longest_road and \
+                 self.longest_road_player_id != old_longest_road_player:
+                # 原最长道路玩家的道路被截断，且导致没有玩家有最长道路
+                new_longest_road_player = None
+                self.longest_road_player_id = None
+                self.players[old_longest_road_player].is_longest_road = False
+
+        if new_longest_road_player != None:
+            self.longest_road_player_id = new_longest_road_player
+            self.players[new_longest_road_player].is_longest_road = True
+            if old_longest_road_player != None:
+                self.players[old_longest_road_player].is_longest_road = False
+            
+
+        if old_longest_road_player == self.longest_road_player_id:
+            return False, None, None
+        else:
+            # 最长道路玩家改变
+            self.updateWinner()
+            return True, self.longest_road_player_id, old_longest_road_player
+
+    def updateWinner(self) -> int:
+        for player_id in range(self.num_player):
+            if self.players[player_id].getRealScore() >= 10:
+                self.winner = player_id
+                break
+
+        return self.winner

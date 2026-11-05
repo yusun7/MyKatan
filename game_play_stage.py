@@ -396,7 +396,7 @@ class MainStage(stage.Stage):
                resource_count[game.ResourceCard.WOOL] > 0 and \
                buildable_settlement_num > 0 and self.player.settlements > 0:
                 options.append(self.Substage.BUILD_SETTLEMENT)
-            if resource_count[game.ResourceCard.WOOL] >=2 and \
+            if resource_count[game.ResourceCard.WHEAT] >=2 and \
                resource_count[game.ResourceCard.ORE] >= 3 and \
                buildable_city_num > 0:
                 options.append(self.Substage.BUILD_CITY)
@@ -509,8 +509,12 @@ class MainStage(stage.Stage):
             if road == None:
                 return False, None
             else:
+                animations = [ animation.BuildRoadAnimation(self.player_id, road, self.gameui) ]
+                changed, new_player, old_player = self.katan.updateLongestRoad()
+                if changed:
+                    animations.append(animation.SpecialCardAnimation(new_player, old_player, False, self.gameui, delay=20))
                 self.substage = self.Substage.WAITING
-                return True, [animation.BuildRoadAnimation(self.player_id, road, self.gameui)]
+                return True, animations
         elif self.substage == self.Substage.BUILD_SETTLEMENT:
             if len(input) == 0:
                 self.substage = self.Substage.WAITING
@@ -520,8 +524,12 @@ class MainStage(stage.Stage):
             if settlement == None:
                 return False, None
             else:
+                animations = [ animation.BuildSettlementAnimation(self.player_id, settlement, self.gameui) ]
+                changed, new_player, old_player = self.katan.updateLongestRoad()
+                if changed:
+                    animations.append(animation.SpecialCardAnimation(new_player, old_player, False, self.gameui, delay=15))
                 self.substage = self.Substage.WAITING
-                return True, [animation.BuildSettlementAnimation(self.player_id, settlement, self.gameui)]
+                return True, animations
         elif self.substage == self.Substage.BUILD_CITY:
             if len(input) == 0:
                 self.substage = self.Substage.WAITING

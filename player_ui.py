@@ -119,6 +119,7 @@ class SelectTerrianButtons(PlayerUi):
                         self.gameui.addRenderBoxes([self.backup_rects[i]])
                         self.gameui.ui_screen.fill((0,0,0,0), self.backup_rects[i])
                         self.gameui.renderSlots()
+                return True, []
 
         return False, None
 
@@ -174,6 +175,7 @@ class SelectRoadButtons(PlayerUi):
                         self.gameui.addRenderBoxes([self.backup_rects[i]])
                         self.gameui.ui_screen.fill((0,0,0,0), self.backup_rects[i])
                         self.gameui.renderSlots()
+                return True, []
 
         return False, None
 
@@ -202,8 +204,8 @@ class RollDiceButton(PlayerUi):
 
     def mouseDownEvent(self, event) -> tuple[bool, list]:
         if self.backup_rect and event.button == LEFT_BUTTON and self.backup_rect.collidepoint(event.pos):
-            success, animations = self.stage.choose([random.randint(1, 6), random.randint(1, 6)])
-            #success, animations = self.stage.choose([1, 6])
+            # success, animations = self.stage.choose([random.randint(1, 6), random.randint(1, 6)])
+            success, animations = self.stage.choose([1, 1])
             if success:
                 if self.backup_rect != None:
                     self.gameui.addRenderBoxes([self.backup_rect])
@@ -414,7 +416,7 @@ class SelectResourceCard(PlayerUi):
         # ---- 计数 ×N ----
         if count > 1:
             big_font = pygame.font.Font(None, 40)
-            label = big_font.render(f"×{count}", False, (0, 0, 0))
+            label = big_font.render(f"x{count}", False, (0, 0, 0))
             label_rect = label.get_rect(center=(base.centerx, base.bottom + 30))
             self.backup_rects.append(label_rect.inflate(5, 5))
             self.gameui.ui_screen.blit(label, label_rect)
@@ -474,4 +476,239 @@ class SelectResourceCard(PlayerUi):
                 self._clear_backup()
                 return True, animations
 
+        return False, None
+
+class GameOverUi(PlayerUi): #TODO ai生成，未检查
+    def __init__(self, winner_id: int, gameui, stage=None):
+        self.winner_id = winner_id
+        self.gameui = gameui
+        self.player = gameui.katan.players[winner_id]
+        self.stage = stage
+        self.backup_rects = []
+
+        # 字体
+        self.title_font = pygame.font.Font(None, 52)
+        self.label_font = pygame.font.Font(None, 30)
+        self.count_font = pygame.font.Font(None, 34)
+        self.total_font = pygame.font.Font(None, 42)
+        self.button_font = pygame.font.Font(None, 34)
+
+        # 图标（缺失时返回 None，render 里画占位框）
+        self.settlement_img = self._load_scaled(
+            f"picture/settlement{winner_id}.png", (30, 30))
+        self.city_img = self._load_scaled(
+            f"picture/city{winner_id}.png", (44, 44))
+        self.vp_card_img = self._load_scaled(
+            game.DevelopmentCard.VICTORY_POINT.value, (40, 54))
+        self.longest_road_img = self._load_scaled(
+            "picture/longest_road.png", (40, 54))
+        self.largest_army_img = self._load_scaled(
+            "picture/largest_army.png", (40, 54))
+
+        # OK 按钮文字
+        self.ok_text = self.button_font.render("OK", True, (30, 30, 55))
+        self.ok_text_rect = self.ok_text.get_rect()
+        self.ok_button_rect = pygame.Rect(0, 0, 120, 42)
+
+        self._compute_items()
+        self._compute_layout()
+
+    # ---------------- 内部工具 ----------------
+
+    def _load_scaled(self, path, size):
+        try:
+            img = pygame.image.load(path).convert_alpha()
+            return pygame.transform.smoothscale(img, size)
+        except (FileNotFoundError, pygame.error):
+            return None
+
+    def _count_buildings(self):
+        settlements, cities = 0, 0
+        for row in self.gameui.katan.slots:
+            for slot in row:
+                if slot.player_id != self.winner_id:
+                    continue
+                if slot.vp == 1:
+                    settlements += 1
+                elif slot.vp == 2:
+                    cities += 1
+        return settlements, cities
+
+    def _compute_items(self):
+        p = self.player
+        settlements, cities = self._count_buildings()
+        vp_cards = p.development_cards.count(game.DevelopmentCard.VICTORY_POINT)
+
+        # (label, img, count, score, placeholder_text)
+        self.items = []
+        if settlements > 0:
+            self.items.append(("Settlements", self.settlement_img,
+                               settlements, settlements * 1, None))
+        if cities > 0:
+            self.items.append(("Cities", self.city_img,
+                               cities, cities * 2, None))
+        if vp_cards > 0:
+            self.items.append(("Victory Point Cards", self.vp_card_img,
+                               vp_cards, vp_cards * 1, None))
+        if p.is_longest_road:
+            self.items.append(("Longest Road", self.longest_road_img,
+                               1, 2, "LR"))
+        if p.is_largest_army:
+            self.items.append(("Largest Army", self.largest_army_img,
+                               1, 2, "LA"))
+
+        self.total_score = sum(item[3] for item in self.items)
+
+    def _compute_layout(self):
+        self.panel_w = 480
+        title_h = 80
+        row_h = 52
+        footer_h = 130
+        rows = max(1, len(self.items))
+        self.panel_h = title_h + rows * row_h + footer_h
+
+        self.panel_rect = pygame.Rect(0, 0, self.panel_w, self.panel_h)
+        self.panel_rect.center = (self.gameui.screen_width / 2,
+                                  self.gameui.screen_height / 2)
+
+        # OK 按钮：面板底部居中
+        self.ok_button_rect.center = (self.panel_rect.centerx,
+                                      self.panel_rect.bottom - 42)
+        self.ok_text_rect.center = self.ok_button_rect.center
+
+    def _add(self, rect):
+        self.backup_rects.append(rect)
+        self.gameui.addRenderBoxes([rect])
+
+    def _clear(self):
+        for rect in self.backup_rects:
+            self.gameui.ui_screen.fill((0, 0, 0, 0), rect)
+            self.gameui.addRenderBoxes([rect])
+        self.backup_rects = []
+
+    # ---------------- 绘制 ----------------
+
+    def render(self):
+        self._clear()
+        mouse_pos = pygame.mouse.get_pos()
+
+        # ---- 阴影 ----
+        shadow = self.panel_rect.move(6, 6)
+        pygame.draw.rect(self.gameui.ui_screen, (0, 0, 0, 120),
+                         shadow, border_radius=18)
+        self._add(shadow)
+
+        # ---- 背景 + 金色外框 ----
+        pygame.draw.rect(self.gameui.ui_screen, (30, 30, 55, 235),
+                         self.panel_rect, border_radius=18)
+        pygame.draw.rect(self.gameui.ui_screen, (255, 215, 0),
+                         self.panel_rect, 3, border_radius=18)
+        pygame.draw.rect(self.gameui.ui_screen, (200, 180, 100),
+                         self.panel_rect.inflate(-10, -10), 1, border_radius=14)
+        self._add(self.panel_rect)
+
+        # ---- 标题 ----
+        title = self.title_font.render(f"Winner: Player {self.winner_id}",
+                                       True, (255, 215, 0))
+        title_rect = title.get_rect(center=(self.panel_rect.centerx,
+                                            self.panel_rect.top + 40))
+        self.gameui.ui_screen.blit(title, title_rect)
+        self._add(title_rect)
+
+        # ---- 标题分隔线 ----
+        line_y = self.panel_rect.top + 74
+        pygame.draw.line(self.gameui.ui_screen, (200, 180, 100),
+                         (self.panel_rect.left + 24, line_y),
+                         (self.panel_rect.right - 24, line_y), 2)
+        self._add(pygame.Rect(self.panel_rect.left + 24, line_y - 2,
+                              self.panel_w - 48, 4))
+
+        # ---- 得分项 ----
+        row_h = 52
+        row_start = self.panel_rect.top + 80
+        left_x = self.panel_rect.left + 36
+        right_x = self.panel_rect.right - 36
+        icon_cx = left_x + 24
+
+        for i, (label, img, count, score, placeholder) in enumerate(self.items):
+            cy = row_start + i * row_h + row_h / 2
+
+            # 图标 / 占位
+            if img is not None:
+                icon_rect = img.get_rect(center=(icon_cx, cy))
+                self.gameui.ui_screen.blit(img, icon_rect)
+                self._add(icon_rect)
+            else:
+                ph = pygame.Rect(0, 0, 40, 40)
+                ph.center = (icon_cx, cy)
+                pygame.draw.rect(self.gameui.ui_screen, (200, 180, 100),
+                                 ph, 2, border_radius=6)
+                self._add(ph)
+                if placeholder:
+                    ph_text = self.label_font.render(placeholder, True,
+                                                     (255, 215, 0))
+                    ph_text_rect = ph_text.get_rect(center=ph.center)
+                    self.gameui.ui_screen.blit(ph_text, ph_text_rect)
+                    self._add(ph_text_rect)
+
+            # 标签
+            label_surf = self.label_font.render(label, True, (255, 255, 255))
+            label_rect = label_surf.get_rect(midleft=(left_x + 60, cy))
+            self.gameui.ui_screen.blit(label_surf, label_rect)
+            self._add(label_rect)
+
+            # xN
+            count_surf = self.count_font.render(f"x{count}", True,
+                                                (220, 220, 220))
+            count_rect = count_surf.get_rect(midright=(right_x - 70, cy))
+            self.gameui.ui_screen.blit(count_surf, count_rect)
+            self._add(count_rect)
+
+            # +分数
+            score_surf = self.count_font.render(f"+{score}", True,
+                                                (255, 215, 0))
+            score_rect = score_surf.get_rect(midright=(right_x, cy))
+            self.gameui.ui_screen.blit(score_surf, score_rect)
+            self._add(score_rect)
+
+        # ---- 底部分隔线 + 总分 ----
+        total_y = self.panel_rect.bottom - 100
+        pygame.draw.line(self.gameui.ui_screen, (200, 180, 100),
+                         (self.panel_rect.left + 24, total_y - 12),
+                         (self.panel_rect.right - 24, total_y - 12), 2)
+        self._add(pygame.Rect(self.panel_rect.left + 24, total_y - 14,
+                              self.panel_w - 48, 4))
+
+        total_label = self.total_font.render("Total Score", True,
+                                             (255, 255, 255))
+        total_label_rect = total_label.get_rect(
+            midright=(right_x - 110, total_y + 14))
+        self.gameui.ui_screen.blit(total_label, total_label_rect)
+        self._add(total_label_rect)
+
+        total_score = self.total_font.render(str(self.total_score), True,
+                                             (255, 215, 0))
+        total_score_rect = total_score.get_rect(
+            midright=(right_x, total_y + 14))
+        self.gameui.ui_screen.blit(total_score, total_score_rect)
+        self._add(total_score_rect)
+
+        # ---- OK 按钮 ----
+        hovered = self.ok_button_rect.collidepoint(mouse_pos)
+        btn_color = (255, 230, 120) if hovered else (255, 215, 0)
+        pygame.draw.rect(self.gameui.ui_screen, btn_color,
+                         self.ok_button_rect, border_radius=12)
+        pygame.draw.rect(self.gameui.ui_screen, (120, 100, 40),
+                         self.ok_button_rect, 2, border_radius=12)
+        self.gameui.ui_screen.blit(self.ok_text, self.ok_text_rect)
+        self._add(self.ok_button_rect)
+
+    # ---------------- 交互 ----------------
+
+    def mouseDownEvent(self, event):
+        if (event.type == pygame.MOUSEBUTTONDOWN
+                and event.button == 1
+                and self.ok_button_rect.collidepoint(event.pos)):
+            #TODO 返回上一级菜单
+            pass
         return False, None

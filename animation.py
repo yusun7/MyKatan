@@ -1,4 +1,5 @@
 import game
+import math
 import pygame
 import random
 import ui
@@ -193,8 +194,9 @@ class RollDiceAnimation(Animation):
         self.duration = duration
         self.active = True
         self.frame = 0        # 帧计数器
-        self.dice_locked1 = False
-        self.dice_locked2 = False
+        self.dice_skip1 = 0
+        self.dice_skip2 = 0
+        self.max_skip = 30
 
     def preupdate(self):
         pass
@@ -204,7 +206,8 @@ class RollDiceAnimation(Animation):
             return
 
         self.frame += 1
-        if self.frame >= self.duration or (self.dice_locked1 and self.dice_locked2):
+        if self.frame >= self.duration or \
+           (self.dice_skip1 >= self.max_skip and self.dice_skip2 >= self.max_skip):
             self.active = False
             self.gameui.dices[0] = self.target_num1
             self.gameui.dices[1] = self.target_num2
@@ -212,24 +215,25 @@ class RollDiceAnimation(Animation):
         probability = (1 - self.frame / self.duration) ** 2
         # 第一个骰子
         rand_value = random.random()
-        if self.active and not self.dice_locked1 and rand_value < probability:
-            if rand_value < 0.01:
-                self.dice_locked1 = True
-                
-            if self.dice_locked1:
-                self.gameui.dices[0] = self.target_num1
+        if self.active and self.dice_skip1 < self.max_skip:
+            if rand_value > probability:
+                self.dice_skip1 += 1
+                if self.dice_skip1 >= self.max_skip:
+                    self.gameui.dices[0] = self.target_num1
+
             else:
                 self.gameui.dices[0] = random.randint(1, 6)
+                self.dice_skip1 = 0
         # 第二个骰子
         rand_value = random.random()
-        if self.active and not self.dice_locked2 and rand_value < probability:
-            if rand_value < 0.01:
-                self.dice_locked2 = True
-                
-            if self.dice_locked2:
-                self.gameui.dices[1] = self.target_num2
+        if self.active and self.dice_skip2 < self.max_skip:
+            if rand_value > probability:
+                self.dice_skip2 += 1
+                if self.dice_skip2 >= self.max_skip:
+                    self.gameui.dices[1] = self.target_num2
             else:
                 self.gameui.dices[1] = random.randint(1, 6)
+                self.dice_skip2 = 0
 
         self.gameui.renderDices()
 
@@ -252,8 +256,8 @@ class ResourceCardAnimation(Animation):
 
     def preupdate(self):
         if self.backup_rect:
-            self.gameui.addRenderBoxes([self.backup_rect])
             self.gameui.ui_screen.fill((0,0,0,0), self.backup_rect)
+            self.gameui.addRenderBoxes([self.backup_rect])
 
     def update(self):
         if not self.active:
@@ -499,3 +503,239 @@ class DevCardAnimation(Animation):
         self.backup_rect = rect.inflate(5, 5)
         self.gameui.ui_screen.blit(scaled, rect)
         self.gameui.addRenderBoxes([rect])
+
+class SpecialCardAnimation(Animation):
+    def __init__(self, player_id: int, source_player_id: int, is_largest_army: bool, gameui: ui.GameUi, duration: int = 40, delay: int = 0):
+        self.player_id = player_id
+        self.source_player_id = source_player_id
+        self.show_card_pos = (gameui.screen_width / 2, gameui.screen_height / 2 )
+        if source_player_id == None:
+            self.start_pos = gameui.dev_card_rect.center
+            x, y, _, _ = gameui.katan.players[player_id].pannel_pos.move(100, 75)
+            self.end_pos = (x, y)
+        elif player_id == None:
+            x, y, _, _ = gameui.katan.players[source_player_id].pannel_pos.move(100, 75)
+            self.start_pos = (x, y)
+            self.end_pos = gameui.dev_card_rect.center
+        else:
+            x, y, _, _ = gameui.katan.players[source_player_id].pannel_pos.move(100, 75)
+            self.start_pos = (x, y)
+            x, y, _, _ = gameui.katan.players[player_id].pannel_pos.move(100, 75)
+            self.end_pos = (x, y)
+        self.gameui = gameui
+        self.delay = delay
+        self.duration = duration
+        self.active = True
+        self.frame = 0
+        self.backup_rect = None # 被动画遮盖部分的位置
+        img = pygame.image.load("picture/development_back.png")
+        self.dev_card_back_img = pygame.transform.smoothscale(img, (90, 120))
+        if is_largest_army:
+            img = pygame.image.load("picture/largest_army.png").convert_alpha()
+        else:
+            img = pygame.image.load("picture/longest_road.png").convert_alpha()
+        self.special_card_img = pygame.transform.smoothscale(img, (100, 113))
+    
+    def preupdate(self):
+        if self.backup_rect:
+            self.gameui.addRenderBoxes([self.backup_rect])
+            self.gameui.ui_screen.fill((0,0,0,0), self.backup_rect)
+
+    def update(self):
+        if not self.active:
+            return
+
+        if self.delay > 0:
+            self.delay -= 1
+            return
+
+        self.frame += 1
+        if self.frame >= self.duration:
+            self.active = False
+
+        if self.active:
+            self.update_build_special_card_animation(self.source_player_id == -1)
+        else:
+            self.gameui.renderPlayerPannel()
+
+    def isDone(self) -> bool:
+        return not self.active
+
+    def update_build_special_card_animation(self, flip: bool):
+        half = self.duration / 2
+        fade_frames = 10
+        card_w, card_h = self.special_card_img.get_size()
+
+        if self.frame <= half: #TODO: 需要改成如果flip是真不变，如果flip是假则取数
+            # ===== 第一阶段：从 start_pos 移到 show_card_pos，同时宽度缩放翻牌 =====
+            t = self.frame / half                # 0 → 1
+
+            # 位置：start_pos → show_card_pos
+            x1, y1 = self.start_pos
+            x2, y2 = self.show_card_pos
+            cx = x1 + (x2 - x1) * t
+            cy = y1 + (y2 - y1) * t
+
+            if flip:
+                # 宽度：前半 back 变窄，后半正面变宽
+                if t < 0.5:
+                    ratio = 1 - t * 2
+                    img = self.dev_card_back_img
+                else:
+                    ratio = (t - 0.5) * 2
+                    img = self.special_card_img
+
+                new_w = max(1, int(card_w * ratio))
+                scaled = pygame.transform.smoothscale(img, (new_w, card_h))
+                rect = scaled.get_rect(center=(cx, cy))
+            else:
+                scaled = self.special_card_img
+                rect = scaled.get_rect(center=(cx, cy))
+
+        else:
+            # ===== 第二阶段：从 show_card_pos 移到 end_pos + 渐隐 =====
+            t = (self.frame - half) / half       # 0 → 1
+            x1, y1 = self.show_card_pos
+            x2, y2 = self.end_pos
+            cx = x1 + (x2 - x1) * t
+            cy = y1 + (y2 - y1) * t
+
+            remaining = self.duration - self.frame
+            if remaining <= fade_frames:
+                alpha = max(0, int(255 * remaining / fade_frames))
+            else:
+                alpha = 255
+
+            scaled = self.special_card_img.copy()
+            scaled.set_alpha(alpha)
+            rect = scaled.get_rect(center=(cx, cy))
+
+        # ===== 备份 + 绘制 =====
+        self.backup_rect = rect.inflate(5, 5)
+        self.gameui.ui_screen.blit(scaled, rect)
+        self.gameui.addRenderBoxes([rect])
+
+class GameOverAnimation(Animation): #TODO ai生成，未检查
+    class _Particle:
+        def __init__(self, x, y, vx, vy, life, color, size=3):
+            self.x = x
+            self.y = y
+            self.vx = vx
+            self.vy = vy
+            self.life = life
+            self.max_life = life
+            self.color = color
+            self.size = size
+
+        def update(self, gravity=0.15, drag=0.985):
+            self.x += self.vx
+            self.y += self.vy
+            self.vy += gravity
+            self.vx *= drag
+            self.vy *= drag
+            self.life -= 1
+
+        def alive(self):
+            return self.life > 0
+
+        def draw(self, surface):
+            t = self.life / self.max_life            # 1 → 0
+            alpha = int(255 * t)
+            color = (*self.color[:3], alpha)
+            # 用一个小的 SRCALPHA Surface 画带 alpha 的点
+            s = max(1, int(self.size * t))
+            dot = pygame.Surface((s * 2, s * 2), pygame.SRCALPHA)
+            pygame.draw.circle(dot, color, (s, s), s)
+            surface.blit(dot, (self.x - s, self.y - s))
+    
+    def __init__(self, gameui: ui.GameUi, spawn_interval: int = 25):
+        self.gameui = gameui
+        self.spawn_interval = spawn_interval      # 每隔多少帧发射一颗
+        self.frame = 0
+        self.particles = []
+        self.active = True                        # 永远 True
+        self.backup_rects = []
+
+    # ---------------- 内部 ----------------
+    def _spawn_firework(self):
+        """发射一颗烟花：从底部升空，到达高点后爆炸"""
+        w, h = self.gameui.screen_width, self.gameui.screen_height
+        # 随机爆炸点（屏幕上半部分）
+        target_x = random.randint(int(w * 0.15), int(w * 0.85))
+        target_y = random.randint(int(h * 0.15), int(h * 0.5))
+
+        # 火箭起点（底部附近）
+        start_x = target_x + random.randint(-40, 40)
+        start_y = h + 10
+
+        # 火箭：用一个粒子模拟，速度朝目标
+        vx = (target_x - start_x) / 30
+        vy = (target_y - start_y) / 30
+        rocket = self._Particle(start_x, start_y, vx, vy,
+                           life=30,
+                           color=random.choice([(255, 220, 120),
+                                                (255, 180, 120)]),
+                           size=3)
+        self.particles.append(rocket)
+
+        # 用一个标记记录"这颗火箭爆炸时的目标点"
+        rocket.explode_at = (target_x, target_y)
+
+    def _explode(self, x, y):
+        """在 (x, y) 生成爆炸粒子"""
+        color = random.choice([
+            (255, 80, 80),      # 红
+            (80, 200, 255),     # 蓝
+            (255, 200, 80),     # 黄
+            (120, 255, 120),    # 绿
+            (220, 120, 255),    # 紫
+            (255, 255, 255),    # 白
+        ])
+        count = random.randint(25, 40)
+        for _ in range(count):
+            angle = random.uniform(0, math.tau)
+            speed = random.uniform(1.5, 5.0)
+            vx = math.cos(angle) * speed
+            vy = math.sin(angle) * speed
+            life = random.randint(35, 55)
+            self.particles.append(
+                self._Particle(x, y, vx, vy, life, color, size=random.choice([2, 3, 4]))
+            )
+
+    # ---------------- Animation 接口 ----------------
+    def preupdate(self):
+        # 清掉上一帧画过的地方
+        for rect in self.backup_rects:
+            self.gameui.ui_screen.fill((0,0,0,0), rect)
+            self.gameui.addRenderBoxes([rect])
+
+        self.backup_rects = []
+
+    def update(self):
+        self.frame += 1
+
+        # 定时发射
+        if self.frame % self.spawn_interval == 0:
+            self._spawn_firework()
+
+        # 更新粒子，收集消失的
+        new_particles = []
+        for p in self.particles:
+            p.update()
+            # 火箭到达爆点 → 爆炸
+            if hasattr(p, "explode_at") and (p.vy >= 0 or not p.alive()):
+                self._explode(*p.explode_at)
+                continue
+            if p.alive():
+                new_particles.append(p)
+        self.particles = new_particles
+
+        # 绘制
+        for p in self.particles:
+            p.draw(self.gameui.ui_screen)
+            r = pygame.Rect(int(p.x) - 6, int(p.y) - 6, 12, 12)
+            self.backup_rects.append(r)
+            self.gameui.addRenderBoxes([r])
+
+    def isDone(self) -> bool:
+        return False          # 循环播放，永不结束

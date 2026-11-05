@@ -99,12 +99,16 @@ class RoadBuildingStage(stage.Stage):
         if road == None:
             return False, None
 
+        animations = [animation.BuildRoadAnimation(self.player_id, road, self.gameui)]
         if self.substage == self.Substage.ROAD1:
             self.substage = self.Substage.ROAD2
         elif self.substage == self.Substage.ROAD2:
             self.substage = self.Substage.END
+            changed, new_player, old_player = self.katan.updateLongestRoad()
+            if changed:
+                animations.append(animation.SpecialCardAnimation(new_player, old_player, False, self.gameui, delay=20))
 
-        return True, [animation.BuildRoadAnimation(self.player_id, road, self.gameui)]
+        return True, animations
 
     def nextStage(self) -> stage.Stage:
         if self.substage == self.Substage.ROAD2:
@@ -207,8 +211,15 @@ class KnightStage(stage.Stage):
             previous_slot = self.katan.robber_location
             self.katan.setRobber(terrian_slot)
             self.substage = self.Substage.ROB_RESOURCE
+            animations = [animation.MoveRobberAnimation(previous_slot, self.gameui)]
+            option_type, _ = self.options()
+            if option_type == stage.OptionType.NONE:
+                # 没有选项骑士卡处理会提前结束
+                changed, new_player, old_player = self.katan.armyIncrease(self.player_id)
+                if changed:
+                    animations.append(animation.SpecialCardAnimation(new_player, old_player, True, self.gameui, delay=50))
 
-            return True, [animation.MoveRobberAnimation(previous_slot, self.gameui)]
+            return True, animations
         elif self.substage == self.Substage.ROB_RESOURCE:
             target_player_id = input[0]
             target_player_resources = self.katan.players[target_player_id].resource_cards
@@ -221,9 +232,14 @@ class KnightStage(stage.Stage):
                 self.katan.players[self.player_id].resource_cards.append(resource)
                 start_x, start_y, _, _ = self.katan.players[target_player_id].pannel_pos.move(100, 75)
                 end_x, end_y, _, _ = self.katan.players[self.player_id].pannel_pos.move(100, 75)
-                self.substage = self.Substage.END
+                animations = [animation.ResourceCardAnimation(resource, (start_x, start_y), (end_x, end_y), self.gameui)]
 
-                return True, [animation.ResourceCardAnimation(resource, (start_x, start_y), (end_x, end_y), self.gameui)]
+                changed, new_player, old_player = self.katan.armyIncrease(self.player_id)
+                if changed:
+                    animations.append(animation.SpecialCardAnimation(new_player, old_player, True, self.gameui, delay=50))
+
+                self.substage = self.Substage.END
+                return True, animations
         else:
             return False, None
 

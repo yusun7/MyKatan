@@ -212,14 +212,14 @@ class GameUi:
     def renderActionPlayerReminder(self, player_id: int):
         if player_id != self.action_player:
             pannel_pos = self.katan.players[self.action_player].pannel_pos.copy()
-            pannel_pos.update(pannel_pos.left + 80, pannel_pos.top + 125, 110, 20)
+            pannel_pos.update(pannel_pos.left + 120, pannel_pos.top + 130, 80, 20)
             pygame.draw.rect(self.screen, self.katan.players[self.action_player].color, pannel_pos)
             self.addRenderBoxes([pannel_pos])
             self.action_player = player_id
 
         pannel_pos = self.katan.players[self.action_player].pannel_pos.copy()
-        pannel_pos.update(pannel_pos.left + 80, pannel_pos.top + 125, 110, 20)
-        font = pygame.font.Font(None, 30)
+        pannel_pos.update(pannel_pos.left + 120, pannel_pos.top + 130, 80, 20)
+        font = pygame.font.Font(None, 20)
         reminder = font.render("Thinking...", False, color_over_time((0,0,0),self.katan.players[self.action_player].color, 5))
         self.screen.blit(reminder, pannel_pos)
         self.addRenderBoxes([pannel_pos])
@@ -264,5 +264,4 @@ class GameUi:
             if x % 2 == 0:
                 return hex_x_pos - 0.5 * self.hex_width, hex_y_pos + 0.25 * self.hex_height
             else:
-                return  hex_x_pos - 0.5 * self.hex_width, hex_y_pos + 0.5 * self.hex_height
-
+                return  hex_x_pos - 0.5 * self.hex_width, hex_y_pos + 0.5 * self.hex_height    

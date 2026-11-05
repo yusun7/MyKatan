@@ -19,6 +19,16 @@ class ScoreBoard(player_ui.PlayerUi):
         self.resource_card_pannel = SelectPlayerResourceCards(self.player_id, self.gameui)
         self.dev_card_pannel = SelectPlayerDevCards(self.player_id, self.gameui)
 
+        self.largest_army_img = None
+        self.largest_army_rect = None
+        self.army_size = 0
+        self.largest_army_hover = False
+
+        self.longest_road_img = None
+        self.longest_road_rect = None
+        self.road_length = 0
+        self.longest_road_hover = False
+
         self.need_update = True
         self.resource_rect_hover = False
         self.dev_rect_hover = False
@@ -31,7 +41,7 @@ class ScoreBoard(player_ui.PlayerUi):
             pygame.draw.rect(self.gameui.screen, self.player.color, self.pannel_pos, 0, 10)
             pygame.draw.rect(self.gameui.screen, (0,0,0), self.pannel_pos, 1, 10)
             font = pygame.font.Font(None, 30)
-            player_name = font.render(f"Player{self.player_id}     Score: {self.player.getScore()}", False, (0,0,0))
+            player_name = font.render(f"Player{self.player_id}     Score: {self.player.getScore() if self.gameui.katan.winner == -1 else self.player.getRealScore()}", False, (0,0,0))
             name_rect = self.pannel_pos.move(5, 5)
             self.gameui.screen.blit(player_name, name_rect)
             self.gameui.addRenderBoxes([name_rect])
@@ -39,10 +49,10 @@ class ScoreBoard(player_ui.PlayerUi):
         font = pygame.font.Font(None, 20)
         # 渲染资源卡按钮
         if self.need_update or (self.resource_rect and self.resource_rect_hover != self.resource_rect.collidepoint(mouse_pos)):
-            hitbox = self.pannel_pos.move(0, -25)
+            hitbox = self.pannel_pos.move(0, -35)
             button = font.render(f"Resource Cards: {len(self.player.resource_cards)}", False, (0,0,0))
             button_rect = button.get_rect(center=hitbox.center)
-            bg_rect = button_rect.inflate(40, 20)
+            bg_rect = button_rect.inflate(30, 15)
             self.resource_rect_hover = bg_rect.collidepoint(mouse_pos)
             pygame.draw.rect(self.gameui.screen, hover_color if self.resource_rect_hover else self.getButtonColor(30), bg_rect, border_radius = 10)
             self.gameui.screen.blit(button, button_rect)
@@ -51,16 +61,78 @@ class ScoreBoard(player_ui.PlayerUi):
 
         # 渲染开发卡按钮
         if self.need_update or (self.dev_rect and self.dev_rect_hover != self.dev_rect.collidepoint(mouse_pos)):
-            hitbox = self.pannel_pos.move(0, 15)
+            hitbox = self.pannel_pos.move(0, 0)
             button = font.render(f"Development Cards: {len(self.player.development_cards)}", False, (0,0,0))
             button_rect = button.get_rect(center=hitbox.center)
-            bg_rect = button_rect.inflate(40, 20)
+            bg_rect = button_rect.inflate(30, 15)
             self.dev_rect_hover = bg_rect.collidepoint(mouse_pos)
             pygame.draw.rect(self.gameui.screen, hover_color if self.dev_rect_hover else self.getButtonColor(50), bg_rect, border_radius = 10)
             self.gameui.screen.blit(button, button_rect)
             self.gameui.addRenderBoxes([bg_rect])
             self.dev_rect = bg_rect
 
+        # 渲染最大军队的卡片的提示
+        if self.need_update or \
+           self.player.is_largest_army != (self.largest_army_img != None) or \
+           self.player.army_size != self.army_size or \
+           (self.largest_army_rect != None and self.largest_army_hover != self.largest_army_rect.collidepoint(mouse_pos)):
+            self.army_size = self.player.army_size
+            self.largest_army_hover = self.largest_army_rect != None and self.largest_army_rect.collidepoint(mouse_pos)
+            if self.largest_army_rect != None:
+                pygame.draw.rect(self.gameui.screen, self.player.color, self.largest_army_rect)
+                self.gameui.addRenderBoxes([self.largest_army_rect])
+            
+            if self.player.is_largest_army:
+                self.largest_army_img = pygame.image.load("picture/largest_army.png").convert_alpha()
+                self.largest_army_img = pygame.transform.smoothscale(self.largest_army_img, (31, 35))
+                self.largest_army_rect = self.largest_army_img.get_rect()
+                self.largest_army_rect.topleft = self.pannel_pos.move(10, 110).topleft
+                self.gameui.screen.blit(self.largest_army_img, self.largest_army_rect)
+                # if self.largest_army_hover:
+                #     pygame.draw.rect(self.gameui.screen, hover_color, self.largest_army_rect.inflate(2, 2), width=5, border_radius=2)
+                self.gameui.addRenderBoxes([self.largest_army_rect])
+            else:
+                self.largest_army_img = None
+                self.largest_army_rect = None
+
+            text_pos = self.pannel_pos.move(10, 95)
+            army_text = font.render(f"Army: {self.player.army_size}", False, (0,0,0))
+            army_text_rect = army_text.get_rect(topleft=text_pos.topleft)
+            pygame.draw.rect(self.gameui.screen, self.player.color, army_text_rect.inflate(10, 0))
+            self.gameui.screen.blit(army_text, army_text_rect)
+            self.gameui.addRenderBoxes([army_text_rect])
+
+        # 渲染最长道路的卡片的提示
+        if self.need_update or \
+           self.player.is_longest_road != (self.longest_road_img != None) or \
+           self.player.road_length != self.road_length or \
+           (self.longest_road_rect != None and self.longest_road_hover != self.longest_road_rect.collidepoint(mouse_pos)):
+            self.road_length = self.player.road_length
+            self.longest_road_hover = self.longest_road_rect != None and self.longest_road_rect.collidepoint(mouse_pos)
+            if self.longest_road_rect != None:
+                pygame.draw.rect(self.gameui.screen, self.player.color, self.longest_road_rect)
+                self.gameui.addRenderBoxes([self.longest_road_rect])
+
+            if self.player.is_longest_road:
+                self.longest_road_img = pygame.image.load("picture/longest_road.png").convert_alpha()
+                self.longest_road_img = pygame.transform.smoothscale(self.longest_road_img, (31, 35))
+                self.longest_road_rect = self.longest_road_img.get_rect()
+                self.longest_road_rect.topleft = self.pannel_pos.move(80, 110).topleft
+                self.gameui.screen.blit(self.longest_road_img, self.longest_road_rect)
+                # if self.longest_road_hover:
+                #     pygame.draw.rect(self.gameui.screen, hover_color, self.longest_road_rect.inflate(2, 2), width=5, border_radius=2)
+                self.gameui.addRenderBoxes([self.longest_road_rect])
+            else:
+                self.longest_road_img = None
+                self.longest_road_rect = None
+
+            text_pos = self.pannel_pos.move(80, 95)
+            road_text = font.render(f"Road: {self.player.road_length}", False, (0,0,0))
+            road_text_rect = road_text.get_rect(topleft=text_pos.topleft)
+            pygame.draw.rect(self.gameui.screen, self.player.color, road_text_rect.inflate(10, 0))
+            self.gameui.screen.blit(road_text, road_text_rect)
+            self.gameui.addRenderBoxes([road_text_rect])
+           
         self.need_update = False
 
     def forceRender(self):
