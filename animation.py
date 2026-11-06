@@ -187,47 +187,83 @@ class BuildRoadAnimation(Animation):
         return not self.active
 
 class RollDiceAnimation(Animation):
-    def __init__(self, target_num1: int, target_num2: int, gameui: ui.GameUi, duration: int = 200):
+    def __init__(self, target_num1: int, target_num2: int, gameui: ui.GameUi,
+                 duration: int = 200,
+                 pulse_duration: int = 20, pulse_scale: float = 0.1,
+                 glow_duration: int = 20, glow_max_radius: int = 40):
         self.target_num1 = target_num1
         self.target_num2 = target_num2
         self.gameui = gameui
         self.duration = duration
         self.active = True
-        self.frame = 0        # 帧计数器
         self.dice_skip1 = 0
         self.dice_skip2 = 0
         self.max_skip = 30
 
+        self.phase = "rolling"
+        self.frame = 0
+        self.pulse_duration = pulse_duration
+        self.pulse_scale = pulse_scale
+        self.glow_duration = glow_duration
+        self.glow_max_radius = glow_max_radius
+        self.is_seven = (target_num1 + target_num2) == 7
+
+        self.backup_rects = []
+        self._dice_img_cache = {}
+
     def preupdate(self):
-        pass
+        for rect in self.backup_rects:
+            self.gameui.ui_screen.fill((0, 0, 0, 0), rect)
+            self.gameui.addRenderBoxes([rect])
+        self.backup_rects = []
 
     def update(self):
         if not self.active:
             return
+        if self.phase == "rolling":
+            self._update_rolling()
+        elif self.phase == "pulsing":
+            self._update_pulsing()
+        elif self.phase == "glowing":
+            self._update_glowing()
 
+    def isDone(self) -> bool:
+        if not self.active:
+            for rect in self.backup_rects:
+                self.gameui.ui_screen.fill((0, 0, 0, 0), rect)
+                self.gameui.addRenderBoxes([rect])
+            self.backup_rects = []
+            return True
+        return False
+
+    def _update_rolling(self):
         self.frame += 1
-        if self.frame >= self.duration or \
-           (self.dice_skip1 >= self.max_skip and self.dice_skip2 >= self.max_skip):
-            self.active = False
+        locked1 = self.dice_skip1 >= self.max_skip
+        locked2 = self.dice_skip2 >= self.max_skip
+
+        if self.frame >= self.duration or (locked1 and locked2):
             self.gameui.dices[0] = self.target_num1
             self.gameui.dices[1] = self.target_num2
+            self.phase = "pulsing"
+            self.frame = 0
+            self.gameui.renderDices()
+            return
 
         probability = (1 - self.frame / self.duration) ** 2
-        # 第一个骰子
-        rand_value = random.random()
-        if self.active and self.dice_skip1 < self.max_skip:
-            if rand_value > probability:
+
+        r = random.random()
+        if not locked1:
+            if r > probability:
                 self.dice_skip1 += 1
                 if self.dice_skip1 >= self.max_skip:
                     self.gameui.dices[0] = self.target_num1
-
             else:
                 self.gameui.dices[0] = random.randint(1, 6)
                 self.dice_skip1 = 0
-        # 第二个骰子
-        rand_value = random.random()
-        if self.active and self.dice_skip2 < self.max_skip:
-            if rand_value > probability:
+
+        r = random.random()
+        if not locked2:
+            if r > probability:
                 self.dice_skip2 += 1
                 if self.dice_skip2 >= self.max_skip:
                     self.gameui.dices[1] = self.target_num2
@@ -237,17 +273,73 @@ class RollDiceAnimation(Animation):
 
         self.gameui.renderDices()
 
-    def isDone(self) -> bool:
-        return not self.active
+    def _update_pulsing(self):
+        self.frame += 1
+        if self.frame > self.pulse_duration:
+            if self.is_seven:
+                self.active = False
+            else:
+                self.phase = "glowing"
+                self.frame = 0
+            return
+
+        t = self.frame / self.pulse_duration
+        scale = 1.0 + self.pulse_scale * math.sin(t * math.pi)
+        self._draw_dice_scaled(scale)
+
+    def _update_glowing(self):
+        self.frame += 1
+        if self.frame > self.glow_duration:
+            self.active = False
+            return
+
+        t = self.frame / self.glow_duration
+        radius = 20 + self.glow_max_radius * t
+        alpha = int(255 * (1 - t) ** 0.5)
+
+        for i in range(2):
+            cx = 30 + i * 50
+            cy = self.gameui.screen_height / 2 + 30
+            pygame.draw.circle(self.gameui.ui_screen,
+                               (255, 215, 0, alpha),
+                               (cx, cy), int(radius), 6)
+            r = int(radius) + 6
+            rect = pygame.Rect(cx - r, cy - r, r * 2, r * 2)
+            self.backup_rects.append(rect)
+            self.gameui.addRenderBoxes([rect])
+
+        self._draw_dice_scaled(1.0)
+
+    def _get_dice_img(self, num):
+        if num not in self._dice_img_cache:
+            self._dice_img_cache[num] = pygame.image.load(
+                f"picture/dice{num}.png").convert_alpha()
+        return self._dice_img_cache[num]
+
+    def _draw_dice_scaled(self, scale):
+        base_size = 45
+        size = max(1, int(base_size * scale))
+        for i in range(2):
+            img = self._get_dice_img(self.gameui.dices[i])
+            img = pygame.transform.smoothscale(img, (size, size))
+            rect = img.get_rect()
+            rect.center = (30 + i * 50, self.gameui.screen_height / 2 + 30)
+
+            self.gameui.ui_screen.blit(img, rect)
+            self.backup_rects.append(rect.inflate(2, 2))
+            self.gameui.addRenderBoxes([rect])
 
 class ResourceCardAnimation(Animation):
-    def __init__(self, resource_card: game.ResourceCard, start_pos: tuple[float, float], end_pos: tuple[float, float], gameui: ui.GameUi, duration: int = 40, delay: int = 0):
+    def __init__(self, resource_card: game.ResourceCard,
+                  start_pos: tuple[float, float], end_pos: tuple[float, float],
+                  gameui: ui.GameUi, duration: int = 40, delay: int = 0, wait_animation: Animation = None):
         self.resource_card = resource_card
         self.start_pos = start_pos
         self.end_pos = end_pos
         self.gameui = gameui
         self.duration = duration
         self.delay = delay
+        self.wait_animation = wait_animation
         self.active = True
         self.frame = 0
         self.fade_frame_num = 5
@@ -261,6 +353,9 @@ class ResourceCardAnimation(Animation):
 
     def update(self):
         if not self.active:
+            return
+
+        if self.wait_animation != None and not self.wait_animation.isDone():
             return
 
         if self.delay != 0:
@@ -615,6 +710,60 @@ class SpecialCardAnimation(Animation):
         self.gameui.ui_screen.blit(scaled, rect)
         self.gameui.addRenderBoxes([rect])
 
+class ShakeAnimation(Animation):
+    def __init__(self, gameui: ui.GameUi, duration: int = 30,
+                 amplitude: float = 8.0, frequency: float = 35.0,
+                 decay_power: float = 1.0, delay: int = 0, wait_animation: Animation = None):
+        """
+        duration:     总帧数
+        amplitude:    初始振幅（像素）
+        frequency:    震荡频率，越大越快
+        decay_power:  衰减曲线: 1=线性，>1 前慢后快，<1 前快后慢
+        """
+        self.gameui = gameui
+        self.duration = duration
+        self.amplitude = amplitude
+        self.frequency = frequency
+        self.decay_power = decay_power
+        self.delay = delay
+        self.wait_animation = wait_animation
+        self.active = True
+        self.frame = 0
+
+    def preupdate(self):
+        pass
+
+    def update(self):
+        if not self.active:
+            return
+
+        if self.wait_animation != None and not self.wait_animation.isDone():
+            return
+
+        if self.delay > 0:
+            self.delay -= 1
+            return
+        
+        self.frame += 1
+        if self.frame > self.duration:
+            self.active = False
+            self.gameui.shake_offset = (0, 0)
+            self.gameui.update(True)
+            return
+
+        t = self.frame / self.duration
+        decay = (1 - t) ** self.decay_power
+
+        # sin/cos 不同频率，形成椭圆轨迹，比单轴更自然
+        phase = t * self.frequency * math.pi
+        ox = math.sin(phase) * self.amplitude * decay
+        oy = math.cos(phase * 1.3) * self.amplitude * decay * 0.7
+
+        self.gameui.shake_offset = (int(ox), int(oy))
+
+    def isDone(self) -> bool:
+        return not self.active
+
 class GameOverAnimation(Animation): #TODO ai生成，未检查
     class _Particle:
         def __init__(self, x, y, vx, vy, life, color, size=3):
@@ -639,14 +788,13 @@ class GameOverAnimation(Animation): #TODO ai生成，未检查
             return self.life > 0
 
         def draw(self, surface):
-            t = self.life / self.max_life            # 1 → 0
+            t = self.life / self.max_life
             alpha = int(255 * t)
+            if alpha <= 0:
+                return
             color = (*self.color[:3], alpha)
-            # 用一个小的 SRCALPHA Surface 画带 alpha 的点
-            s = max(1, int(self.size * t))
-            dot = pygame.Surface((s * 2, s * 2), pygame.SRCALPHA)
-            pygame.draw.circle(dot, color, (s, s), s)
-            surface.blit(dot, (self.x - s, self.y - s))
+            r = max(1, int(self.size * t))
+            pygame.draw.circle(surface, color, (int(self.x), int(self.y)), r)
     
     def __init__(self, gameui: ui.GameUi, spawn_interval: int = 25):
         self.gameui = gameui

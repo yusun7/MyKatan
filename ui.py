@@ -28,13 +28,20 @@ class GameUi:
         self.screen_height = 650
         self.hex_width = 96
         self.hex_height = 120
+
+        # 图层
         self.main_screen = pygame.display.set_mode((self.screen_width, self.screen_height))
         self.screen = pygame.Surface((self.screen_width, self.screen_height))
         self.board_screen = pygame.Surface((self.screen_width, self.screen_height), pygame.SRCALPHA)
         self.ui_screen = pygame.Surface((self.screen_width, self.screen_height), pygame.SRCALPHA)
         self.render_boxes = []
+        self.shake_offset = (0, 0)
+
+        # UI相关数据
         self.dices = [1, 1]
         self.action_player = 0
+
+        # 计分板
         self.score_boards = self.initScoreBoards()
         self.resource_card_rect = None
         self.dev_card_rect = None
@@ -54,8 +61,14 @@ class GameUi:
         return score_boards
 
     def update(self, everything = False):
-        if everything:
-            self.main_screen.blit(self.screen, (0,0))
+        ox, oy = self.shake_offset
+        shaking = (ox != 0 or oy != 0)
+
+        if everything or shaking:
+            self.main_screen.fill((0, 0, 0))
+            self.main_screen.blit(self.screen, (ox, oy))
+            self.main_screen.blit(self.board_screen, (ox, oy))
+            self.main_screen.blit(self.ui_screen, (0, 0))
             pygame.display.flip()
         else:
             for rect in self.render_boxes:

@@ -51,7 +51,7 @@ class InitialSelectSettlementRound1Stage(stage.Stage):
             if self.katan.setSettlement(self.player_id, slot, True):
                 self.slot = slot
                 self.substage = self.Substage.ROAD
-                return True, [animation.BuildSettlementAnimation(self.player_id, self.slot, self.gameui)]
+                return True, [animation.BuildSettlementAnimation(self.player_id, self.slot, self.gameui), animation.ShakeAnimation(self.gameui, duration=5, amplitude=5, delay=15)]
             else:
                 return False, None
         elif self.substage == self.Substage.ROAD:
@@ -129,6 +129,7 @@ class InitialSelectSettlementRound2Stage(stage.Stage):
                         delay_frame += 3
                 self.substage = self.Substage.ROAD
                 animations.append(animation.BuildSettlementAnimation(self.player_id, self.slot, self.gameui))
+                animations.append(animation.ShakeAnimation(self.gameui, duration=5, amplitude=5, delay=15))
                 return True, animations
             else:
                 return False, None
@@ -211,7 +212,9 @@ class ProductionStage(stage.Stage):
             raise RuntimeError("ProductionStage不应该出现这种情况")
 
     def choose(self, input: list) -> tuple[bool, list]:
-        if len(input) == 0 and self.substage != self.Substage.DEV_CARD:
+        if len(input) == 0 and \
+           self.substage != self.Substage.DEV_CARD and \
+           self.substage != self.Substage.ROLL_DICE:
             return False, None
 
         if self.substage == self.Substage.DEV_CARD:
@@ -226,13 +229,16 @@ class ProductionStage(stage.Stage):
             self.dev_card = dev_card
             return True, [ animation.DevCardAnimation(self.player_id, dev_card, False, self.gameui) ]
         elif self.substage == self.Substage.ROLL_DICE:
-            dice_num = input[0] + input[1]
-            print(f"{input}: {dice_num}")
+            dice1 = random.randint(1, 6)
+            dice2 = random.randint(1, 6)
+            dice_num = dice1 + dice2
+            print(f"Dice result: {dice1} + {dice2} = {dice_num}")
             if dice_num < 2 or dice_num > 12:
                 raise RuntimeError("骰子投出小于2或大于12的数字")
 
-            animations = [animation.RollDiceAnimation(input[0], input[1], self.gameui)]
+            animations = [animation.RollDiceAnimation(dice1, dice2, self.gameui)]
             if dice_num == 7:
+                animations.append(animation.ShakeAnimation(self.gameui, duration = 5, amplitude = 5, wait_animation = animations[0]))
                 self.substage = self.Substage.DISCARD_RESOURCE
                 return True, animations
 
@@ -247,8 +253,7 @@ class ProductionStage(stage.Stage):
                                     self.katan.giveResource(slot.player_id, terrian_slot.terrian.resource)
                                     end_x, end_y, _, _ = self.katan.players[slot.player_id].pannel_pos.move(100, 75)
                                     delay_frame += 3
-                                    #TODO: 需要想办法让delay可以和骰子动画联动，骰子动画提前结束发牌动画需要提前开始
-                                    animations.append(animation.ResourceCardAnimation(terrian_slot.terrian.resource, self.gameui.getHexCenter(terrian_slot.position[0], terrian_slot.position[1]), (end_x, end_y), self.gameui, delay = 200 + delay_frame))
+                                    animations.append(animation.ResourceCardAnimation(terrian_slot.terrian.resource, self.gameui.getHexCenter(terrian_slot.position[0], terrian_slot.position[1]), (end_x, end_y), self.gameui, delay = delay_frame, wait_animation=animations[0]))
             self.substage = self.Substage.END
             return True, animations
         elif self.substage == self.Substage.DISCARD_RESOURCE:
@@ -258,7 +263,7 @@ class ProductionStage(stage.Stage):
             previous_slot = self.katan.robber_location
             self.katan.setRobber(terrian_slot)
             self.substage = self.Substage.ROB_RESOURCE
-            return True, [animation.MoveRobberAnimation(previous_slot, self.gameui)]
+            return True, [animation.MoveRobberAnimation(previous_slot, self.gameui), animation.ShakeAnimation(self.gameui, duration = 5, amplitude = 5, delay = 40)]
         elif self.substage == self.Substage.ROB_RESOURCE:
             target_player_id = input[0]
             target_player_resources = self.katan.players[target_player_id].resource_cards
@@ -524,7 +529,7 @@ class MainStage(stage.Stage):
             if settlement == None:
                 return False, None
             else:
-                animations = [ animation.BuildSettlementAnimation(self.player_id, settlement, self.gameui) ]
+                animations = [ animation.BuildSettlementAnimation(self.player_id, settlement, self.gameui), animation.ShakeAnimation(self.gameui, duration=5, amplitude=5, delay=15) ]
                 changed, new_player, old_player = self.katan.updateLongestRoad()
                 if changed:
                     animations.append(animation.SpecialCardAnimation(new_player, old_player, False, self.gameui, delay=15))
@@ -540,7 +545,7 @@ class MainStage(stage.Stage):
                 return False, None
             else:
                 self.substage = self.Substage.WAITING
-                return True, [animation.BuildCityAnimation(self.player_id, city, self.gameui)]
+                return True, [animation.BuildCityAnimation(self.player_id, city, self.gameui), animation.ShakeAnimation(self.gameui, duration=10, amplitude=8, delay=30)]
         elif self.substage == self.Substage.BUILD_DEV_CARD:
             raise RuntimeError("MainStage不应该可以进入BUILD_DEV_CARD阶段")
         elif self.substage == self.Substage.USE_DEV_CARD:

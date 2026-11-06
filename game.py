@@ -69,15 +69,6 @@ class Slot:
         self.port = Port.NONE
         self.position = (x, y)
 
-    # def __eq__(self, value):
-    #     if value == None:
-    #         return False
-
-    #     return self.position == value.position
-
-    # def __hash__(self):
-    #     return hash(self.position)
-
     def __str__(self):
         return f"({self.position[0]}, {self.position[1]})"
 

@@ -204,15 +204,14 @@ class RollDiceButton(PlayerUi):
 
     def mouseDownEvent(self, event) -> tuple[bool, list]:
         if self.backup_rect and event.button == LEFT_BUTTON and self.backup_rect.collidepoint(event.pos):
-            # success, animations = self.stage.choose([random.randint(1, 6), random.randint(1, 6)])
-            success, animations = self.stage.choose([1, 1])
+            success, animations = self.stage.choose([])
             if success:
                 if self.backup_rect != None:
                     self.gameui.addRenderBoxes([self.backup_rect])
                     self.gameui.ui_screen.fill((0,0,0,0), self.backup_rect)
                 return True, animations
-        else:
-            return False, None
+
+        return False, None
 
 class SelectPlayerButton(PlayerUi):
     def __init__(self, player_id: int, game_ui: ui.GameUi, target_player_ids: list[int], stage: stage.Stage):
