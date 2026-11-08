@@ -334,14 +334,11 @@ class SelectResourceCard(PlayerUi):
 
         # 总数提示
         total = self._total()
-        hint_text = f"Select {self.max_total} resource(s)" if self.max_total is not None \
-                    else f"Select trade resource(s)"
-        hint = font.render(hint_text, False, (0, 0, 0))
-        hint_rect = hint.get_rect(center=(self.gameui.screen_width / 2,
-                                          self.gameui.screen_height * 0.42))
-        self.backup_rects.append(hint_rect.inflate(5, 5))
-        self.gameui.ui_screen.blit(hint, hint_rect)
-        self.gameui.addRenderBoxes([hint_rect])
+        rects = self.gameui.renderTextOnUiScreen(f"Select {self.max_total} resource(s)" if self.max_total is not None else f"Select trade resource(s)",
+                                                 (self.gameui.screen_width / 2, self.gameui.screen_height * 0.42),
+                                                 self.player.color, font)
+        self.backup_rects.extend(rects)
+        self.gameui.addRenderBoxes(rects)
 
         # 确定按钮
         ok_text = font.render("OK", False, (0, 0, 0))
@@ -425,6 +422,7 @@ class SelectResourceCard(PlayerUi):
         if base.collidepoint(mouse_pos):
             highlight_rect = base.inflate(0, self.stack_offset * max(0, count - 1))
             highlight_rect = highlight_rect.move(0, self.stack_offset / 2 * max(0, count - 1))
+            self.backup_rects.append(highlight_rect)
             pygame.draw.rect(self.gameui.ui_screen, (30, 200, 30),
                              highlight_rect, 3, 5)
             self.gameui.addRenderBoxes([highlight_rect])

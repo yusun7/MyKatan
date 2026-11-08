@@ -124,59 +124,31 @@ class GameUi:
         self.addRenderBoxes([rect])
 
     def renderShores(self):
-        #shore1
-        img = pygame.image.load(self.katan.shores[0].img_path).convert_alpha()
-        img = pygame.transform.smoothscale(img, (self.hex_width * 3, self.hex_height / 4 * 3))
-        rect = img.get_rect()
-        rect.center = (self.screen_width / 2 - 0.45 * self.hex_width, 
-                       self.screen_height / 2 - 2.8 * self.hex_height / 4 * 3)
-        self.screen.blit(img, rect)
-        self.addRenderBoxes([rect])
-        #shore2
-        img = pygame.image.load(self.katan.shores[1].img_path).convert_alpha()
-        img = pygame.transform.smoothscale(img, (self.hex_width * 3, self.hex_height / 4 * 3))
-        img = pygame.transform.rotate(img, -60.5)
-        rect = img.get_rect()
-        rect.center = (self.screen_width / 2 + 2 * self.hex_width, 
-                       self.screen_height / 2 - 1.95 * self.hex_height / 4 * 3)
-        self.screen.blit(img, rect)
-        self.addRenderBoxes([rect])
-        #shore3
-        img = pygame.image.load(self.katan.shores[2].img_path).convert_alpha()
-        img = pygame.transform.smoothscale(img, (self.hex_width * 3, self.hex_height / 4 * 3))
-        img = pygame.transform.rotate(img, -120)
-        rect = img.get_rect()
-        rect.center = (self.screen_width / 2 + 2.45 * self.hex_width, 
-                       self.screen_height / 2 + 0.975 * self.hex_height / 4 * 3)
-        self.screen.blit(img, rect)
-        self.addRenderBoxes([rect])
-        #shore4
-        img = pygame.image.load(self.katan.shores[3].img_path).convert_alpha()
-        img = pygame.transform.smoothscale(img, (self.hex_width * 3, self.hex_height / 4 * 3))
-        img = pygame.transform.rotate(img, 180)
-        rect = img.get_rect()
-        rect.center = (self.screen_width / 2 + 0.45 * self.hex_width, 
-                       self.screen_height / 2 + 2.8 * self.hex_height / 4 * 3)
-        self.screen.blit(img, rect)
-        self.addRenderBoxes([rect])
-        #shore5
-        img = pygame.image.load(self.katan.shores[4].img_path).convert_alpha()
-        img = pygame.transform.smoothscale(img, (self.hex_width * 3, self.hex_height / 4 * 3))
-        img = pygame.transform.rotate(img, 119)
-        rect = img.get_rect()
-        rect.center = (self.screen_width / 2 - 1.95 * self.hex_width, 
-                       self.screen_height / 2 + 1.975 * self.hex_height / 4 * 3)
-        self.screen.blit(img, rect)
-        self.addRenderBoxes([rect])
-        #shore6
-        img = pygame.image.load(self.katan.shores[5].img_path).convert_alpha()
-        img = pygame.transform.smoothscale(img, (self.hex_width * 3, self.hex_height / 4 * 3))
-        img = pygame.transform.rotate(img, 60)
-        rect = img.get_rect()
-        rect.center = (self.screen_width / 2 - 2.45 * self.hex_width, 
-                       self.screen_height / 2 - 0.95 * self.hex_height / 4 * 3)
-        self.screen.blit(img, rect)
-        self.addRenderBoxes([rect])
+        cx = self.screen_width / 2
+        cy = self.screen_height / 2
+        w = self.hex_width
+        h = self.hex_height
+        
+        # (相对x偏移, 相对y偏移), 旋转角度
+        shore_data = [
+            ((-0.5 * w, -2.1 * h), 0),       # 0: 顶边
+            (( 1.9 * w, -1.425 * h), -62),      # 1: 右上
+            (( 2.375 * w,  0.68 * h), -120),     # 2: 右下
+            (( 0.5 * w,  2.1 * h), 180),     # 3: 底边
+            ((-1.9 * w,  1.4 * h), 118),      # 4: 左下
+            ((-2.4 * w, -0.69 * h), 60)        # 5: 左上
+        ]
+
+        for i, ((dx, dy), angle) in enumerate(shore_data):
+            img = pygame.image.load(self.katan.shores[i].img_path).convert_alpha()
+            img = pygame.transform.smoothscale(img, (int(w * 3), int(h * 0.75)))
+            
+            if angle != 0:
+                img = pygame.transform.rotozoom(img, angle, 1.0 if angle % 90 == 0 else 1.05)
+                
+            rect = img.get_rect(center=(cx + dx, cy + dy))
+            self.screen.blit(img, rect)
+            self.addRenderBoxes([rect])
 
     def renderRoads(self):
         for road in self.katan.roads:
@@ -225,13 +197,13 @@ class GameUi:
     def renderActionPlayerReminder(self, player_id: int):
         if player_id != self.action_player:
             pannel_pos = self.katan.players[self.action_player].pannel_pos.copy()
-            pannel_pos.update(pannel_pos.left + 120, pannel_pos.top + 130, 80, 20)
+            pannel_pos.update(pannel_pos.left + 120, pannel_pos.top + 130, 70, 15)
             pygame.draw.rect(self.screen, self.katan.players[self.action_player].color, pannel_pos)
             self.addRenderBoxes([pannel_pos])
             self.action_player = player_id
 
         pannel_pos = self.katan.players[self.action_player].pannel_pos.copy()
-        pannel_pos.update(pannel_pos.left + 120, pannel_pos.top + 130, 80, 20)
+        pannel_pos.update(pannel_pos.left + 120, pannel_pos.top + 130, 70, 15)
         font = pygame.font.Font(None, 20)
         reminder = font.render("Thinking...", False, color_over_time((0,0,0),self.katan.players[self.action_player].color, 5))
         self.screen.blit(reminder, pannel_pos)
@@ -245,7 +217,40 @@ class GameUi:
             rect.center = (30 + i * 50, self.screen_height / 2 + 30)
             self.screen.blit(img, rect)
             self.addRenderBoxes([rect])
+
+    def renderTextOnUiScreen(self, text, center_pos, bg_color, font) -> list[pygame.Rect]:
+        # 判断文字颜色 (根据玩家色亮度)
+        r, g, b = bg_color[:3]
+        luminance = 0.299 * r + 0.587 * g + 0.114 * b
+        # 如果是浅色背景(如白色玩家)，用深色字；否则用白字
+        text_color = (30, 30, 30) if luminance > 150 else (255, 255, 255)
         
+        # 渲染文字
+        text_surf = font.render(text, False, text_color)
+        text_rect = text_surf.get_rect(center=center_pos)
+        
+        # 计算背景框大小 (内边距)
+        padding_x, padding_y = 20, 10
+        bg_rect = text_rect.inflate(padding_x * 2, padding_y * 2)
+        
+        # 绘制阴影 (向下偏移 3px)
+        shadow_rect = bg_rect.move(3, 3)
+        pygame.draw.rect(self.ui_screen, (0, 0, 0, 100), shadow_rect, border_radius=8)
+        
+        # 绘制玩家色背景 
+        pygame.draw.rect(self.ui_screen, (*bg_color[:3], 240), bg_rect, border_radius=8)
+        
+        # 绘制双层边框
+        # 外圈：深褐色
+        pygame.draw.rect(self.ui_screen, (50, 40, 35, 255), bg_rect, width=3, border_radius=8)
+        # 内圈：细线高光 (缩小 4 像素，圆角对应缩小)
+        pygame.draw.rect(self.ui_screen, (255, 255, 255, 60), bg_rect.inflate(-4, -4), width=1, border_radius=6)
+        
+        # 贴上文字
+        self.ui_screen.blit(text_surf, text_rect)
+
+        return [ bg_rect,  shadow_rect ]
+
     def addRenderBoxes(self, render_boxes: list):
         self.render_boxes.extend(render_boxes)
 

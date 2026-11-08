@@ -64,7 +64,7 @@ class BuildSettlementAnimation(Animation):
             rect = img.get_rect()
             rect.center = (current_pos[0], current_pos[1])
             # 保存被覆盖的图像
-            self.backup_rect = rect.inflate(5, 5)
+            self.backup_rect = rect.inflate(1, 1)
             # 更新动画
             self.gameui.board_screen.blit(img, rect)
             self.gameui.addRenderBoxes([rect])
@@ -113,7 +113,7 @@ class BuildCityAnimation(Animation):
                     img.set_alpha(255 / self.alpha_frame * (self.duration // 2 - self.frame))
                 rect.center = (current_pos[0], current_pos[1])
                 # 保存被覆盖的图像
-                self.backup_rect = rect.inflate(5, 5)
+                self.backup_rect = rect.inflate(1, 1)
                 # 更新动画
                 self.gameui.board_screen.blit(img, rect)
                 self.gameui.addRenderBoxes([rect])
@@ -126,7 +126,7 @@ class BuildCityAnimation(Animation):
                     img.set_alpha(255 / self.alpha_frame * (self.frame - self.duration // 2))
                 rect.center = (current_pos[0], current_pos[1])
                 # 保存被覆盖的图像
-                self.backup_rect = rect.inflate(5, 5)
+                self.backup_rect = rect.inflate(1, 1)
                 self.backup_image = self.gameui.screen.subsurface(self.backup_rect).copy()
                 # 更新动画
                 self.gameui.board_screen.blit(img, rect)
@@ -172,7 +172,7 @@ class BuildRoadAnimation(Animation):
         if self.active:
             current_pos1 = calculateFallPosition(self.start_slots[0], self.end_slots[0], self.frame, self.duration)
             current_pos2 = calculateFallPosition(self.start_slots[1], self.end_slots[1], self.frame, self.duration)
-            rect = ui.rect_from_points(current_pos1, current_pos2).inflate(5, 5)
+            rect = ui.rect_from_points(current_pos1, current_pos2).inflate(1, 1)
             # 保存被覆盖的图像
             self.backup_rect = rect
             pygame.draw.line(self.gameui.board_screen, self.player.color, current_pos1, current_pos2, 10)
@@ -326,7 +326,7 @@ class RollDiceAnimation(Animation):
             rect.center = (30 + i * 50, self.gameui.screen_height / 2 + 30)
 
             self.gameui.ui_screen.blit(img, rect)
-            self.backup_rects.append(rect.inflate(2, 2))
+            self.backup_rects.append(rect.inflate(1, 1))
             self.gameui.addRenderBoxes([rect])
 
 class ResourceCardAnimation(Animation):
@@ -388,7 +388,7 @@ class ResourceCardAnimation(Animation):
             rect.center = (current_pos[0], current_pos[1])
 
             # 保存被覆盖的图像
-            self.backup_rect = rect.inflate(5, 5)
+            self.backup_rect = rect.inflate(1, 1)
             self.gameui.ui_screen.blit(img, rect)
             self.gameui.addRenderBoxes([rect])
         else:
@@ -444,7 +444,7 @@ class MoveRobberAnimation(Animation):
             rect.center = (x, y)
 
             # 保存被覆盖的图像
-            self.backup_rect = rect.inflate(5, 5)
+            self.backup_rect = rect.inflate(1, 1)
             self.backup_image = self.gameui.screen.subsurface(self.backup_rect).copy()
             self.gameui.screen.blit(img, rect)
             self.gameui.addRenderBoxes([rect])
@@ -548,7 +548,7 @@ class DevCardAnimation(Animation):
             rect = scaled.get_rect(center=(cx, cy))
 
         # ===== 备份 + 绘制 =====
-        self.backup_rect = rect.inflate(5, 5)
+        self.backup_rect = rect.inflate(1, 1)
         self.gameui.ui_screen.blit(scaled, rect)
         self.gameui.addRenderBoxes([rect])
 
@@ -595,7 +595,7 @@ class DevCardAnimation(Animation):
             rect = scaled.get_rect(center=self.show_card_pos)
 
         # ===== 备份 + 绘制 =====
-        self.backup_rect = rect.inflate(5, 5)
+        self.backup_rect = rect.inflate(1, 1)
         self.gameui.ui_screen.blit(scaled, rect)
         self.gameui.addRenderBoxes([rect])
 
@@ -706,7 +706,7 @@ class SpecialCardAnimation(Animation):
             rect = scaled.get_rect(center=(cx, cy))
 
         # ===== 备份 + 绘制 =====
-        self.backup_rect = rect.inflate(5, 5)
+        self.backup_rect = rect.inflate(1, 1)
         self.gameui.ui_screen.blit(scaled, rect)
         self.gameui.addRenderBoxes([rect])
 

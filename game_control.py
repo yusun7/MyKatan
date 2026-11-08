@@ -2,6 +2,7 @@ import animation
 import game
 import game_play_stage
 import main_stage_player_ui
+import player_decision
 import player_ui
 import pygame
 import stage
@@ -13,8 +14,7 @@ class GameControl:
         self.gameui = ui.GameUi(self.katan)
         # self.current_stage = game_play_stage.InitialSelectSettlementRound1Stage(self.gameui, 0)
         self.current_stage = game_play_stage.MainStage(self.gameui, 0) #TODO test
-        self.option_type = stage.OptionType.NONE
-        self.option_ui = None
+        self.player_decision = player_decision.PlayerDecision(self.gameui)
         self.updateAll = True
         self.hasUpdate = True
         self.animations = []
@@ -69,8 +69,8 @@ class GameControl:
             # 更新全部场景
             if self.hasUpdate:
                 self.gameui.render()
-                if hasattr(self.option_ui, "forceRender"):
-                    self.option_ui.forceRender()
+                if hasattr(self.player_decision.option_ui, "forceRender"):
+                    self.player_decision.option_ui.forceRender()
 
             # 更新动画
             if len(self.animations) != 0:
@@ -84,19 +84,19 @@ class GameControl:
                     self.animations[i].update()
 
             # 渲染用户交互界面
-            if self.option_ui != None:
-                self.option_ui.render()
+            if self.player_decision.option_ui != None:
+                self.player_decision.option_ui.render()
 
             # 渲染手卡交互界面
             for score_board in self.gameui.score_boards:
                 score_board.render()
-                if self.option_ui != score_board.resource_card_pannel:
+                if self.player_decision.option_ui != score_board.resource_card_pannel:
                     score_board.resource_card_pannel.render()
-                if self.option_ui != score_board.dev_card_pannel:
+                if self.player_decision.option_ui != score_board.dev_card_pannel:
                     score_board.dev_card_pannel.render()
 
             # 没动画且不等待答复且游戏未结束时，尝试进入下一个阶段
-            if self.option_type == stage.OptionType.NONE and len(self.animations) == 0:
+            if self.player_decision.option_type == stage.OptionType.NONE and len(self.animations) == 0:
                 self.next()
 
             # 提示正在行动的玩家
@@ -111,93 +111,38 @@ class GameControl:
     def next(self):
         if self.katan.winner != -1:
             self.animations.append(animation.GameOverAnimation(self.gameui))
-            self.option_ui = player_ui.GameOverUi(self.katan.winner, self.gameui)
+            self.player_decision.option_ui = player_ui.GameOverUi(self.katan.winner, self.gameui)
 
             # 游戏结束
             return
 
         option_type, options = self.current_stage.options()
         if option_type == stage.OptionType.NONE:
-
             self.current_stage = self.current_stage.nextStage()
             print(f"Current stage: {type(self.current_stage).__name__}, substage: {self.current_stage.substage if hasattr(self.current_stage, 'substage') else self.current_stage.complete if hasattr(self.current_stage, 'complete') else 'None'}, player: {self.current_stage.player_id}")
             return
 
         print(f"Current stage: {type(self.current_stage).__name__}, substage: {self.current_stage.substage if hasattr(self.current_stage, 'substage') else self.current_stage.complete if hasattr(self.current_stage, 'complete') else 'None'}, player: {self.current_stage.player_id}")
-
-        self.option_type = option_type
-        if option_type == stage.OptionType.SLOT:
-            self.option_ui = player_ui.SelectSlotButtons(self.current_stage.player_id, self.gameui, options, self.current_stage)
-        elif option_type == stage.OptionType.ROAD:
-            self.option_ui = player_ui.SelectRoadButtons(self.current_stage.player_id, self.gameui, options, self.current_stage)
-        elif option_type == stage.OptionType.DICE:
-            self.option_ui = player_ui.RollDiceButton(self.current_stage.player_id, self.gameui, self.current_stage)
-        elif option_type == stage.OptionType.TERRIAN:
-            self.option_ui = player_ui.SelectTerrianButtons(self.current_stage.player_id, self.gameui, options, self.current_stage)
-        elif option_type == stage.OptionType.RESOURCE_CARD_IN_HAND:
-            if isinstance(self.current_stage, game_play_stage.DiscardResourceStage):
-                player_id = self.current_stage.player_id
-                discard_cards_num = len(self.katan.players[player_id].resource_cards) // 2
-                self.gameui.score_boards[player_id].resource_card_pannel.selectResourceCard(discard_cards_num, f"Discard {discard_cards_num} resource cards", self.current_stage)
-                self.gameui.score_boards[player_id].activateResourcePannel()
-                self.option_ui = self.gameui.score_boards[player_id].resource_card_pannel
-            elif isinstance(self.current_stage, game_play_stage.MainStage) and \
-                 self.current_stage.substage == game_play_stage.MainStage.Substage.TRADE_WITH_BANK:
-                player_id = self.current_stage.player_id
-                self.gameui.score_boards[player_id].resource_card_pannel.selectBankTradeResourceCard("Choose resources trade with bank", self.current_stage)
-                self.gameui.score_boards[player_id].activateResourcePannel()
-                self.option_ui = self.gameui.score_boards[player_id].resource_card_pannel
-            elif isinstance(self.current_stage, game_play_stage.MainStage) and \
-                 self.current_stage.substage == game_play_stage.MainStage.Substage.TRADE_WITH_PLAYER:
-                player_id = self.current_stage.player_id
-                self.gameui.score_boards[player_id].resource_card_pannel.selectResourceCard(None, "Choose resources trade with player", self.current_stage)
-                self.gameui.score_boards[player_id].activateResourcePannel()
-                self.option_ui = self.gameui.score_boards[player_id].resource_card_pannel
-            elif isinstance(self.current_stage, game_play_stage.PlayerTradeStage):
-                player_id = self.current_stage.player_id
-                self.gameui.score_boards[player_id].resource_card_pannel.selectResourceCard(None, "Choose resources trade with player", self.current_stage)
-                self.gameui.score_boards[player_id].activateResourcePannel()
-                self.option_ui = self.gameui.score_boards[player_id].resource_card_pannel
-        elif option_type == stage.OptionType.PLAYER:
-            self.option_ui = player_ui.SelectPlayerButton(self.current_stage.player_id, self.gameui, options, self.current_stage)
-        elif option_type == stage.OptionType.MAIN_STEP:
-            self.gameui.score_boards[self.current_stage.player_id].activateDevCardPannel(False)
-            self.option_ui = main_stage_player_ui.MainStageUi(self.current_stage.player_id, self.gameui, options, self.current_stage)
-        elif option_type == stage.OptionType.DEVELOPMENT_CARD_IN_HAND:
-            player_id = self.current_stage.player_id
-            self.gameui.score_boards[player_id].dev_card_pannel.selectDevCard("Select a development card to play", self.current_stage)
-            self.gameui.score_boards[player_id].activateDevCardPannel()
-            self.option_ui = self.gameui.score_boards[player_id].dev_card_pannel
-        elif option_type == stage.OptionType.RESOURCE:
-            self.option_ui = player_ui.SelectResourceCard(self.current_stage.player_id, options[1:], self.gameui, self.current_stage, max_total=options[0])
-        elif option_type == stage.OptionType.TRADE_OFFER:
-            if isinstance(self.current_stage, game_play_stage.PlayerTradeStage):
-                self.option_ui = main_stage_player_ui.TradeOfferUi(self.current_stage.offer_player_id, self.current_stage.player_id, self.gameui, options, self.current_stage)
-            elif isinstance(self.current_stage, game_play_stage.PlayerTradeAcceptStage):
-                self.option_ui = main_stage_player_ui.TradeOfferUi(self.current_stage.offer_player_id, self.current_stage.player_id, self.gameui, options, self.current_stage, allow_counter_trade=False)
-            else:
-                raise RuntimeError("只有在PlayerTradeStage阶段有TradeOfferUi")
-        else:
-            raise RuntimeError(f"未实现的玩家选项界面：{option_type.name}")
+        self.player_decision.setOptions(option_type, options, self.current_stage)
 
     def handleOptionEvent(self, event):
-        if self.option_ui:
-            success, animations = self.option_ui.mouseDownEvent(event)
+        if self.player_decision.option_ui != None:
+            success, animations = self.player_decision.getLocalPlayerDecision(event)
             if success:
                 self.animations.extend(animations)
-                self.option_type = stage.OptionType.NONE
-                self.option_ui = None
 
         for score_board in self.gameui.score_boards:
             success, animations = score_board.mouseDownEvent(event)
             if success:
-                # 这种情况一般是，选择手牌资源或手牌dev card的取消
-                self.animations.extend(animations)
-                self.option_type = stage.OptionType.NONE
-                self.option_ui = None
-            if score_board.resource_card_pannel.active and score_board.resource_card_pannel != self.option_ui:
+                if self.player_decision.option_ui != None:
+                    # 这种情况一般是，选择手牌资源或手牌dev card的取消
+                    self.animations.extend(animations)
+                    self.player_decision.clearOptions()
+                else:
+                    print(f"Warning: 未预料到的阶段取消成功 {self.player_decision.option_type}")
+            if score_board.resource_card_pannel.active and score_board.resource_card_pannel != self.player_decision.option_ui:
                 score_board.resource_card_pannel.mouseDownEvent(event)
-            if score_board.dev_card_pannel.active and score_board.dev_card_pannel != self.option_ui:
+            if score_board.dev_card_pannel.active and score_board.dev_card_pannel != self.player_decision.option_ui:
                 score_board.dev_card_pannel.mouseDownEvent(event)
 
 def main():

@@ -122,8 +122,14 @@ class Shore:
 
 # 玩家参数class
 class Player:
-    def __init__(self, id:int):
+    class Type(Enum):
+        LOCAL = 0
+        BOT = 1
+        REMOTE = 2
+
+    def __init__(self, id:int, player_type: Type):
         self.id = id
+        self.player_type = player_type
         self.resource_cards = []
         self.development_cards = []
         self.settlements = 5
@@ -161,28 +167,13 @@ class Player:
         score += sum(1 for dev_card in self.development_cards if dev_card == DevelopmentCard.VICTORY_POINT)
         return score
 
-    def getNumWood(self) -> int:
-        return self.resource_cards.count(ResourceCard.WOOD)
-
-    def getNumBrick(self) -> int:
-        return self.resource_cards.count(ResourceCard.BRICK)
-
-    def getNumWool(self) -> int:
-        return self.resource_cards.count(ResourceCard.WOOL)
-
-    def getNumWheat(self) -> int:
-        return self.resource_cards.count(ResourceCard.WHEAT)
-
-    def getNumOre(self) -> int:
-        return self.resource_cards.count(ResourceCard.ORE)
-
 class Katan:
     def __init__(self,num_player = 4):
         if (num_player > 4):
             raise Exception("玩家数量不能大于4")
 
         self.num_player = num_player
-        self.players = [Player(i) for i in range(num_player)]
+        self.players = [Player(i, Player.Type.LOCAL) for i in range(num_player)]
 
         #地形数据
         self.board = [[TerrianSlot(i, 0) for i in range(3)],

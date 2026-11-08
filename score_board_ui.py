@@ -48,25 +48,29 @@ class ScoreBoard(player_ui.PlayerUi):
 
         font = pygame.font.Font(None, 20)
         # 渲染资源卡按钮
-        if self.need_update or (self.resource_rect and self.resource_rect_hover != self.resource_rect.collidepoint(mouse_pos)):
+        if self.need_update or \
+           (self.resource_rect and self.resource_rect_hover != self.resource_rect.collidepoint(mouse_pos)) or \
+           (self.resource_card_pannel.tip_text != None and not self.resource_card_pannel.active):
             hitbox = self.pannel_pos.move(0, -35)
             button = font.render(f"Resource Cards: {len(self.player.resource_cards)}", False, (0,0,0))
             button_rect = button.get_rect(center=hitbox.center)
             bg_rect = button_rect.inflate(30, 15)
             self.resource_rect_hover = bg_rect.collidepoint(mouse_pos)
-            pygame.draw.rect(self.gameui.screen, hover_color if self.resource_rect_hover else self.getButtonColor(30), bg_rect, border_radius = 10)
+            pygame.draw.rect(self.gameui.screen, self.getButtonColor(self.resource_rect_hover, self.resource_card_pannel.tip_text != None and not self.resource_card_pannel.active, 50), bg_rect, border_radius = 10)
             self.gameui.screen.blit(button, button_rect)
             self.gameui.addRenderBoxes([bg_rect])
             self.resource_rect = bg_rect
 
         # 渲染开发卡按钮
-        if self.need_update or (self.dev_rect and self.dev_rect_hover != self.dev_rect.collidepoint(mouse_pos)):
+        if self.need_update or \
+           (self.dev_rect and self.dev_rect_hover != self.dev_rect.collidepoint(mouse_pos)) or \
+           (self.dev_card_pannel.tip_text != None and not self.dev_card_pannel.active):
             hitbox = self.pannel_pos.move(0, 0)
             button = font.render(f"Development Cards: {len(self.player.development_cards)}", False, (0,0,0))
             button_rect = button.get_rect(center=hitbox.center)
             bg_rect = button_rect.inflate(30, 15)
             self.dev_rect_hover = bg_rect.collidepoint(mouse_pos)
-            pygame.draw.rect(self.gameui.screen, hover_color if self.dev_rect_hover else self.getButtonColor(50), bg_rect, border_radius = 10)
+            pygame.draw.rect(self.gameui.screen, self.getButtonColor(self.dev_rect_hover, self.dev_card_pannel.tip_text != None and not self.dev_card_pannel.active, 50), bg_rect, border_radius = 10)
             self.gameui.screen.blit(button, button_rect)
             self.gameui.addRenderBoxes([bg_rect])
             self.dev_rect = bg_rect
@@ -172,8 +176,16 @@ class ScoreBoard(player_ui.PlayerUi):
         return stage_changed
 
 
-    def getButtonColor(self, offset: int = 10) -> tuple[int, int, int]:
-        return tuple(max(0, x - offset) for x in self.player.color)
+    def getButtonColor(self, hover: bool, highlight: bool, offset: int = 10) -> tuple[int, int, int]:
+        hover_color = (30, 200, 30)
+        highlight_color = (255, 255, 255)
+        button_color = tuple(max(0, x - offset) for x in self.player.color)
+        if hover:
+            return hover_color
+        elif highlight:
+            return ui.color_over_time(button_color, highlight_color)
+        else:
+            return button_color
 
 class SelectPlayerResourceCards(player_ui.PlayerUi):
     def __init__(self, player_id: int, game_ui: ui.GameUi):
@@ -245,7 +257,7 @@ class SelectPlayerResourceCards(player_ui.PlayerUi):
                     pygame.draw.rect(self.gameui.ui_screen, hover_color, last_rect[1], 5, 5)
                 last_rect = None
 
-            backup_rect = rect.inflate(5, 5)
+            backup_rect = rect.inflate(1, 1)
             self.backup_rects.append(backup_rect)
             self.gameui.ui_screen.blit(img, rect)
             self.gameui.addRenderBoxes([rect])
@@ -259,11 +271,12 @@ class SelectPlayerResourceCards(player_ui.PlayerUi):
         # 渲染提示文字
         if self.tip_text:
             font = pygame.font.Font(None, 30)
-            tip_text = font.render(self.tip_text, False, (255,255,255), self.player.color)
-            tip_rect = tip_text.get_rect(center=(self.gameui.screen_width / 2, self.gameui.screen_height / 2))
-            self.backup_rects.append(tip_rect)
-            self.gameui.ui_screen.blit(tip_text, tip_rect)
-            self.gameui.addRenderBoxes([tip_rect])
+            rects = self.gameui.renderTextOnUiScreen(self.tip_text,
+                                                     (self.gameui.screen_width / 2, self.gameui.screen_height / 2),
+                                                     self.player.color,
+                                                     font)
+            self.backup_rects.extend(rects)
+            self.gameui.addRenderBoxes(rects)
 
         # 渲染确认按钮
         if self.tip_text:
@@ -345,7 +358,7 @@ class SelectPlayerResourceCards(player_ui.PlayerUi):
     # 尝试取消这个阶段，成功时返回True
     def trySkipStage(self) -> bool:
         if self.tip_text:
-            success, animations = self.stage.choose([])
+            success, _ = self.stage.choose([])
             if success:
                 if self.backup_rects != None:
                     for backup_rect in self.backup_rects:
@@ -522,7 +535,7 @@ class SelectPlayerDevCards(player_ui.PlayerUi):
                     last_rect = None
 
             # 渲染卡牌
-            backup_rect = rect.inflate(5, 5)
+            backup_rect = rect.inflate(1, 1)
             self.backup_rects.append(backup_rect)
             self.gameui.ui_screen.blit(img, rect)
             self.gameui.addRenderBoxes([rect])
@@ -537,11 +550,12 @@ class SelectPlayerDevCards(player_ui.PlayerUi):
         # 渲染提示文字
         if self.tip_text:
             font = pygame.font.Font(None, 30)
-            tip_text = font.render(self.tip_text, False, (255,255,255), self.player.color)
-            tip_rect = tip_text.get_rect(center=(self.gameui.screen_width / 2, self.gameui.screen_height / 2))
-            self.backup_rects.append(tip_rect)
-            self.gameui.ui_screen.blit(tip_text, tip_rect)
-            self.gameui.addRenderBoxes([tip_rect])
+            rects = self.gameui.renderTextOnUiScreen(self.tip_text,
+                                                     (self.gameui.screen_width / 2, self.gameui.screen_height / 2),
+                                                     self.player.color,
+                                                     font)
+            self.backup_rects.extend(rects)
+            self.gameui.addRenderBoxes(rects)
 
         # 渲染确认按钮
         if self.tip_text:
