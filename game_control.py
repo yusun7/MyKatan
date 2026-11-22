@@ -12,8 +12,8 @@ class GameControl:
     def __init__(self, num_player: int):
         self.katan = game.Katan(num_player)
         self.gameui = ui.GameUi(self.katan)
-        # self.current_stage = game_play_stage.InitialSelectSettlementRound1Stage(self.gameui, 0)
-        self.current_stage = game_play_stage.MainStage(self.gameui, 0) #TODO test
+        self.current_stage = game_play_stage.InitialSelectSettlementRound1Stage(self.gameui, 0)
+        #self.current_stage = game_play_stage.MainStage(self.gameui, 0) #TODO test
         self.player_decision = player_decision.PlayerDecision(self.gameui)
         self.updateAll = True
         self.hasUpdate = True
@@ -21,30 +21,30 @@ class GameControl:
         self.game_end = False
 
         # TODO test
-        self.katan.setSettlement(0, self.katan.slots[0][0], ignoreConnect=True)
+        #self.katan.setSettlement(0, self.katan.slots[0][0], ignoreConnect=True)
         # self.katan.setSettlement(0, self.katan.slots[0][2], ignoreConnect=True)
         # self.katan.setSettlement(0, self.katan.slots[0][4], ignoreConnect=True)
         # self.katan.setSettlement(0, self.katan.slots[0][6], ignoreConnect=True)
-        self.katan.players[0].resource_cards.extend([game.ResourceCard.BRICK for _ in range(4)])
-        self.katan.players[0].resource_cards.extend([game.ResourceCard.WOOD for _ in range(4)])
-        self.katan.players[0].resource_cards.extend([game.ResourceCard.WOOL for _ in range(3)])
-        self.katan.players[0].resource_cards.extend([game.ResourceCard.WHEAT for _ in range(3)])
-        self.katan.players[0].resource_cards.extend([game.ResourceCard.ORE for _ in range(3)])
-        self.katan.players[0].development_cards.extend([game.DevelopmentCard.KNIGHT, game.DevelopmentCard.INVENTION, game.DevelopmentCard.ROAD_BUILDING, game.DevelopmentCard.MONOPOLY, game.DevelopmentCard.VICTORY_POINT])
-        # self.katan.setSettlement(1, self.katan.slots[2][3], ignoreConnect=True)
-        self.katan.players[1].development_cards.extend([game.DevelopmentCard.KNIGHT, game.DevelopmentCard.INVENTION, game.DevelopmentCard.ROAD_BUILDING, game.DevelopmentCard.MONOPOLY, game.DevelopmentCard.VICTORY_POINT])
-        self.katan.players[1].resource_cards.extend([game.ResourceCard.BRICK for _ in range(4)])
-        self.katan.players[1].resource_cards.extend([game.ResourceCard.WOOD for _ in range(4)])
-        self.katan.players[1].resource_cards.extend([game.ResourceCard.WOOL for _ in range(3)])
-        self.katan.players[1].resource_cards.extend([game.ResourceCard.WHEAT for _ in range(3)])
-        self.katan.players[1].resource_cards.extend([game.ResourceCard.ORE for _ in range(3)])
-        # self.katan.setSettlement(2, self.katan.slots[2][7], ignoreConnect=True)
-        self.katan.players[2].resource_cards.extend([game.ResourceCard.BRICK for _ in range(4)])
-        self.katan.players[2].resource_cards.extend([game.ResourceCard.WOOD for _ in range(4)])
-        self.katan.players[2].resource_cards.extend([game.ResourceCard.WOOL for _ in range(3)])
-        self.katan.players[2].resource_cards.extend([game.ResourceCard.WHEAT for _ in range(3)])
-        self.katan.players[2].resource_cards.extend([game.ResourceCard.ORE for _ in range(3)])
-        self.katan.players[2].development_cards.extend([game.DevelopmentCard.KNIGHT, game.DevelopmentCard.INVENTION, game.DevelopmentCard.ROAD_BUILDING, game.DevelopmentCard.MONOPOLY, game.DevelopmentCard.VICTORY_POINT])
+        # self.katan.players[0].resource_cards.extend([game.ResourceCard.BRICK for _ in range(4)])
+        # self.katan.players[0].resource_cards.extend([game.ResourceCard.WOOD for _ in range(4)])
+        # self.katan.players[0].resource_cards.extend([game.ResourceCard.WOOL for _ in range(3)])
+        # self.katan.players[0].resource_cards.extend([game.ResourceCard.WHEAT for _ in range(3)])
+        # self.katan.players[0].resource_cards.extend([game.ResourceCard.ORE for _ in range(3)])
+        # self.katan.players[0].development_cards.extend([game.DevelopmentCard.KNIGHT, game.DevelopmentCard.INVENTION, game.DevelopmentCard.ROAD_BUILDING, game.DevelopmentCard.MONOPOLY, game.DevelopmentCard.VICTORY_POINT])
+        # # self.katan.setSettlement(1, self.katan.slots[2][3], ignoreConnect=True)
+        # self.katan.players[1].development_cards.extend([game.DevelopmentCard.KNIGHT, game.DevelopmentCard.INVENTION, game.DevelopmentCard.ROAD_BUILDING, game.DevelopmentCard.MONOPOLY, game.DevelopmentCard.VICTORY_POINT])
+        # self.katan.players[1].resource_cards.extend([game.ResourceCard.BRICK for _ in range(4)])
+        # self.katan.players[1].resource_cards.extend([game.ResourceCard.WOOD for _ in range(4)])
+        # self.katan.players[1].resource_cards.extend([game.ResourceCard.WOOL for _ in range(3)])
+        # self.katan.players[1].resource_cards.extend([game.ResourceCard.WHEAT for _ in range(3)])
+        # self.katan.players[1].resource_cards.extend([game.ResourceCard.ORE for _ in range(3)])
+        # # self.katan.setSettlement(2, self.katan.slots[2][7], ignoreConnect=True)
+        # self.katan.players[2].resource_cards.extend([game.ResourceCard.BRICK for _ in range(4)])
+        # self.katan.players[2].resource_cards.extend([game.ResourceCard.WOOD for _ in range(4)])
+        # self.katan.players[2].resource_cards.extend([game.ResourceCard.WOOL for _ in range(3)])
+        # self.katan.players[2].resource_cards.extend([game.ResourceCard.WHEAT for _ in range(3)])
+        # self.katan.players[2].resource_cards.extend([game.ResourceCard.ORE for _ in range(3)])
+        # self.katan.players[2].development_cards.extend([game.DevelopmentCard.KNIGHT, game.DevelopmentCard.INVENTION, game.DevelopmentCard.ROAD_BUILDING, game.DevelopmentCard.MONOPOLY, game.DevelopmentCard.VICTORY_POINT])
 
 
         self.katan.players[1].army_size = 2
@@ -65,7 +65,13 @@ class GameControl:
                 elif event.type == pygame.WINDOWRESTORED:
                     self.hasUpdate = True
                     self.updateAll = True
-      
+
+            # 处理机器人玩家的选择
+            if self.player_decision.player != None and self.player_decision.player.player_type == game.Player.Type.BOT:
+                success, animations = self.player_decision.getBotDecision()
+                if success:
+                    self.animations.extend(animations)
+
             # 更新全部场景
             if self.hasUpdate:
                 self.gameui.render()

@@ -16,6 +16,7 @@ class OptionType(Enum):
     RESOURCE = 9 # options格式：[resource数量, resource1, resource2, ...]
     TRADE_OFFER = 10
 
+# TODO stage应该返回Option而不是OptionType加list的组合
 class Option:
     def __init__(self, type: OptionType, options: list, multi_choice = False):
         self.type = type

@@ -1,3 +1,4 @@
+import bot.bot_decision
 import game
 import game_play_stage
 import main_stage_player_ui
@@ -14,6 +15,7 @@ class PlayerDecision:
         self.option_ui = None
         self.current_stage = None
         self.player = None
+        self.bot_decisions = [ bot.bot_decision.BotDecision(self.katan, i) for i in range(self.katan.num_player) ]
 
     def setOptions(self, option_type: stage.OptionType, options: list, current_stage: stage.Stage):
         if option_type == stage.OptionType.NONE:
@@ -35,7 +37,11 @@ class PlayerDecision:
         self.player = None
 
     def getBotDecision(self) -> tuple[bool, list]:
-        return False, None # TODO 完成ai逻辑
+        success, animations = self.bot_decisions[self.current_stage.player_id].decideAction(self.option_type, self.options, self.current_stage)
+        if success:
+            self.clearOptions()
+
+        return success, animations
 
     def getLocalPlayerDecision(self, event) -> tuple[bool, list]:
         if self.option_ui:

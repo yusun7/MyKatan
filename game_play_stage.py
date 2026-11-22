@@ -245,6 +245,7 @@ class ProductionStage(stage.Stage):
             delay_frame = 0
             for row in self.katan.board:
                 for terrian_slot in row:
+                    # 沙漠没有被赋值，永远不会等于dice_num
                     if terrian_slot.num == dice_num and not terrian_slot.robber:
                         neighbor_slots = self.katan.getTerrianSlotNeighborSlots(terrian_slot)
                         for slot in neighbor_slots:

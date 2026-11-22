@@ -173,7 +173,8 @@ class Katan:
             raise Exception("玩家数量不能大于4")
 
         self.num_player = num_player
-        self.players = [Player(i, Player.Type.LOCAL) for i in range(num_player)]
+        self.players = [Player(i, Player.Type.BOT) for i in range(num_player)]
+        self.players[0].player_type = Player.Type.LOCAL
 
         #地形数据
         self.board = [[TerrianSlot(i, 0) for i in range(3)],
@@ -207,12 +208,13 @@ class Katan:
                        Terrian.FIELD, Terrian.FIELD, Terrian.FIELD, Terrian.FIELD, 
                        Terrian.MOUNTAIN, Terrian.MOUNTAIN, Terrian.MOUNTAIN,
                        Terrian.DESERT]
-        numDiscs = [2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11 , 12]
-        for row in self.board:
-            for terrian in row:
+        numDiscs = [2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12]
+        for i, row in enumerate(self.board):
+            for j, terrian in enumerate(row):
                 # 选择地形
                 x = random.randrange(len(terrianDeck))
                 terrian.terrian = terrianDeck.pop(x)
+                print(f"|||Terrian row {i}, column {j}: {terrian.terrian}")
                 if terrian.terrian == Terrian.DESERT:
                     # 设置盗贼
                     terrian.set_robber(True)
