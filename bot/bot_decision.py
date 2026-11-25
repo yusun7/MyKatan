@@ -1,5 +1,6 @@
 import bot.bot_state as bot_state
 import bot.bot_initial_stage as bot_initial_stage
+import bot.bot_production_stage as bot_production_stage
 import game
 import game_play_stage
 import stage
@@ -20,7 +21,12 @@ class BotDecision:
             
         elif isinstance(current_stage, game_play_stage.InitialSelectSettlementRound2Stage):
             return bot_initial_stage.handleInitialSettlementRound2(self.state, option_type, options, current_stage)
-            
+
+        # 产出阶段
+        elif isinstance(current_stage, game_play_stage.DiscardResourceStage):
+            return bot_production_stage.handleDiscardResource(self.state, option_type, options, current_stage)
+
+        
         # 主回合阶段判断
         # elif isinstance(current_stage, stage.MainStage):
         #     return bot_main.handleMainStage(self.state, option_type, options, current_stage)

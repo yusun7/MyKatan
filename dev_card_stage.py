@@ -78,6 +78,10 @@ class RoadBuildingStage(stage.Stage):
             self.substage = self.Substage.END
             return stage.OptionType.NONE, None
 
+        if self.katan.players[self.player_id].roads == 0:
+            self.substage = self.Substage.END
+            return stage.OptionType.NONE, None
+
         if self.substage == self.Substage.END:
             return stage.OptionType.NONE, None
 

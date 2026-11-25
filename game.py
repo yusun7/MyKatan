@@ -111,7 +111,7 @@ class Road:
         elif self.slot2 == road.slot1 or self.slot2 == road.slot2:
             connect_slot = self.slot2
 
-        return connect_slot != None and (connect_slot.player_id == -1 or connect_slot.player_id == self.self.player_id)
+        return connect_slot != None and (connect_slot.player_id == -1 or connect_slot.player_id == self.player_id)
 
 # 海岸线初始化数据
 class Shore:
