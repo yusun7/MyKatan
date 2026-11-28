@@ -1,4 +1,4 @@
-继续完成bot_analyze的局势判断
+# 继续完成bot_analyze的局势判断
 
 # 继续制作ai玩家
 

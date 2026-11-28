@@ -132,8 +132,8 @@ class Player:
         self.player_type = player_type
         self.resource_cards = []
         self.development_cards = []
-        self.settlements = 5
-        self.cities = 4
+        self.settlements = 5    # 还剩的可建造聚居地数量
+        self.cities = 4         # 还剩的可建造城市数量
         self.roads = 15
         self.color = (0,0,0)
         self.pannel_pos = None

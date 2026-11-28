@@ -51,31 +51,38 @@ class PlanMove:
             for res, count in BUILD_RESOURCE_COST[build].items():
                 self.required_resources[res] += count
 
-    def __eq__(self, value):
-        if not isinstance(value, PlanMove):
-            return False
+    # def __eq__(self, value):
+    #     if not isinstance(value, PlanMove):
+    #         return False
 
-        if self.target_type == Buildable.SETTLEMENT or self.target_type == Buildable.CITY:
-            return (value != None and
-                self.target_type == value.target_type and
-                self.build_location == value.build_location)
-        elif self.target_type == Buildable.ROAD:
-            if len(self.road_path) != len(value.road_path):
-                return False
-            for i, road_slots in enumerate(self.road_path):
-                if not ((road_slots[0] == value.road_path[i][0] and road_slots[1] == value.road_path[i][1]) or 
-                        (road_slots[0] == value.road_path[i][1] and road_slots[1] == value.road_path[i][0])):
-                    return False
-            return True
-        else:
-            return value.target_type == Buildable.DEV_CARD
+    #     if self.target_type == Buildable.SETTLEMENT or self.target_type == Buildable.CITY:
+    #         return (value != None and
+    #             self.target_type == value.target_type and
+    #             self.build_location == value.build_location)
+    #     elif self.target_type == Buildable.ROAD:
+    #         if len(self.road_path) != len(value.road_path):
+    #             return False
+    #         for i, road_slots in enumerate(self.road_path):
+    #             if not ((road_slots[0] == value.road_path[i][0] and road_slots[1] == value.road_path[i][1]) or 
+    #                     (road_slots[0] == value.road_path[i][1] and road_slots[1] == value.road_path[i][0])):
+    #                 return False
+    #         return True
+    #     else:
+    #         return value.target_type == Buildable.DEV_CARD
 
 # ==========================================
 # 辅助工具
 # ==========================================
 def calculateScoreWithSlot(state: BotState, slot: game.Slot) -> float:
-    """直接修改 state 的 resource_score 来计算（调度器会负责重置）"""
+    """
+    计算如果新建settlement或升级成city后的资源获取分，如果slot已经是自己的城市会返回当前分数
+    slot如果在自己的settlement上会再加一份资源作为城市
+    直接修改 state 的 resource_score 来计算（调度器会负责重置）
+    """
     state.updateCurrentResourceScore()
+    if slot.player_id == state.player_id and slot.vp == 2:
+        return state.getScore()
+
     terrian_slots = state.katan.getSlotNeighborTerrianSlots(slot)
     for terrian_slot in terrian_slots:
         if terrian_slot.terrian == game.Terrian.DESERT or terrian_slot.robber:
@@ -185,7 +192,8 @@ def getTurnsToGetResources(state: BotState, resources: dict[game.ResourceCard, i
     return -1
 
 def getBuildableSlotsAtDistance(katan: game.Katan, player_id: int, distance: int, target_slot: game.Slot = None) -> list[PlanMove]:
-    """找出自己路网 distance 条路以内、所有可以建聚居地的节点。
+    """
+    找出自己路网 distance 条路以内、所有可以建聚居地的节点。
     distance 指的是"还要新修几条路"，0 表示现在就能建。
     target_slot 不为 None 时只从这一个点出发搜索。
     """
@@ -241,9 +249,11 @@ def getBuildableSlotsAtDistance(katan: game.Katan, player_id: int, distance: int
 
     return result
 
-def getRoadDistanceToSlot(katan: game.Katan, player_id: int, slot: game.Slot) -> int:
+def getRoadDistanceToSlot(katan: game.Katan, player_id: int, slot: game.Slot,
+                          blocked_roads: list[tuple[game.Slot, game.Slot]] = []) -> int:
     """从 slot 出发往外找，最近的我方路网点（自己的房子或自己路的端点）还要新建几条路才能连上。
     slot 本身已经在路网上时返回 0，到不了返回 -1。
+    blocked_roads 是已经被别人占住的边，这个玩家不能从这里通过。
     """
     # 被别的玩家占着的点连不过去
     if slot.player_id != -1 and slot.player_id != player_id:
@@ -277,6 +287,15 @@ def getRoadDistanceToSlot(katan: game.Katan, player_id: int, slot: game.Slot) ->
             if road is not None and road.player_id != player_id:
                 continue
 
+            # 如果这条路是假设被堵住的，则跳过
+            is_blocked = False
+            for a, b in blocked_roads:
+                if (a == current and b == neighbor) or (a == neighbor and b == current):
+                    is_blocked = True
+                    break
+            if is_blocked:
+                continue
+
             # 碰到自己的路网点就算到了
             if neighbor in anchors:
                 return dist + 1
@@ -286,52 +305,75 @@ def getRoadDistanceToSlot(katan: game.Katan, player_id: int, slot: game.Slot) ->
 
     return -1
 
-def roadCompete(state: BotState, target_slot: game.Slot, action_player_id: int = None, no_res_build: bool = False) -> float:
+def roadCompete(state: BotState, road: tuple[game.Slot, game.Slot], action_player_id: int = None,
+                no_res_build: bool = False, assumed_roads: list[tuple[game.Slot, game.Slot]] = []) -> float:
     """
     判断是否应该进行道路竞争。按竞争成功可能性返回0到1之间的值。
     0代表0%成功，1代表100%成功    
+    road 是被竞争的这条路的两个端点；assumed_roads 是假设已经被自己占领的道路，
+    对手无法从这些路继续延申。
     """
     if action_player_id == None:
         action_player_id = state.player_id
 
-    # 寻找周围是否有其它路
-    opponent_id = None
-    for neighbor in state.katan.getNeighborSlots(target_slot):
-        road = state.katan.getRoad(target_slot, neighbor)
-        if road is not None:
-            if road.player_id != state.player_id:
-                if opponent_id == None:
-                    opponent_id = road.player_id
-                else:
-                    # 已经有两条以上的路，无法继续延申
-                    return 0.0
-            else:
-                # 周围有自己的路，放弃竞争
-                return 0.0
-            
-    if opponent_id == None:
-        return 1.0  # 无竞争，直接通过
+    slot1, slot2 = road
+
+    # 这条路已经被占了
+    existing = state.katan.getRoad(slot1, slot2)
+    if existing is not None:
+        return  0.0
 
     num_player = state.katan.num_player
 
-    need = getInsufficientRequiredResource(state, [Buildable.ROAD] * (1 if no_res_build else 2))
-    my_rounds = getTurnsToGetResources(state, need)
+    # 计算自己和最具竞争力的对手的达到目标的期望回合数
+    my_rounds = None
+    opp_rounds = None
+    opponent_ids = []
+    for player_id in range(num_player):
+        # assumed_roads 只是"保证这几条路竞争胜利"，对自己不构成阻拦，自己照样要花资源修
+        blocked_roads = assumed_roads if player_id != state.player_id else []
+        distances = [getRoadDistanceToSlot(state.katan, player_id, s, blocked_roads) for s in (slot1, slot2)]
+        valid = [d for d in distances if d >= 0]
+        if len(valid) == 0:
+            continue
 
-    # 资源获取回合数过长的一方无法竞争；己方等不起时，放弃任何竞争。
-    if my_rounds < 0:
-        return 0.0
+        distance = min(valid)
+        need = None
+        if player_id == state.player_id:
+            current_state = state
+            need = getInsufficientRequiredResource(current_state, [Buildable.ROAD] * (distance + (1 if no_res_build else 0)))
+        else:
+            current_state = BotState(state.katan, player_id)
+            need = getInsufficientRequiredResource(BotState(state.katan, player_id),
+                                                   [Buildable.ROAD] * (distance + 1))
+        rounds = getTurnsToGetResources(current_state, need)
 
-    opp_state = BotState(state.katan, opponent_id)
-    need = getInsufficientRequiredResource(opp_state, [Buildable.ROAD])
-    opp_rounds = getTurnsToGetResources(opp_state, need)
+        if player_id == state.player_id:
+            if rounds < 0:
+                return 0.0 # 自己需要的回合数过长，放弃竞争。
+            else:
+                my_rounds = rounds
+        else:
+            if rounds < 0:
+                continue
+            if opp_rounds is None or rounds < opp_rounds:
+                opp_rounds = rounds
+                opponent_ids = [player_id]
+            elif rounds == opp_rounds:
+                opponent_ids.append(player_id)
 
-    if opp_rounds < 0:
-        return 1.0
+    if opp_rounds is None:
+        return 1.0  # 没人能到这里，等于没有竞争
 
-    # 判断谁先动：从当前行动玩家开始按座位顺序轮转，先轮到自己就算自己先动
+    # 判断自己和所有最有竞争力的玩家谁先动：从当前行动玩家开始按座位顺序轮转，先轮到自己就算自己先动
     my_turn_distance = (state.player_id - action_player_id) % num_player
-    opp_turn_distance = (opponent_id - action_player_id) % num_player
-    is_first_mover = (my_turn_distance < opp_turn_distance)
+    opp_turn_distance = 0
+    is_first_mover = True
+    for opponent_id in opponent_ids:
+        turn_distance = (opponent_id - action_player_id) % num_player
+        is_first_mover = is_first_mover and (my_turn_distance < turn_distance)
+        if not is_first_mover and turn_distance > opp_turn_distance:
+            opp_turn_distance = turn_distance
 
     if is_first_mover:
         if my_rounds == 0:
@@ -339,7 +381,7 @@ def roadCompete(state: BotState, target_slot: game.Slot, action_player_id: int =
         elif opp_rounds == 0:
             return 0.0      # 对手有足够资源，自己这回合没有
 
-    else: # 对手先动只用考虑开局情况（开局选聚居地和路时，Player 0视为当前回合玩家，因为回合还没开始）
+    else: # 对手先动的情况只用考虑开局（开局选聚居地和路时，Player 0视为当前回合玩家，因为回合还没开始）
         if opp_rounds == 0:
             return 0.0      # 对手当前有足够资源且先动
         elif my_rounds == 0:
@@ -347,9 +389,11 @@ def roadCompete(state: BotState, target_slot: game.Slot, action_player_id: int =
 
     return 0.5 + (opp_rounds - my_rounds) / max(my_rounds, opp_rounds) * 0.5
 
-def settlementCompete(state: BotState, plan: PlanMove) -> float:
+def settlementCompete(state: BotState, plan: PlanMove,
+                      assumed_roads: list[tuple[game.Slot, game.Slot]] = []) -> float:
     """
     评估修建 plan 这个点的竞争成功率，返回 0~1。
+    assumed_roads 是假设已经被自己占领的道路，对手无法从这些路继续延申。
     """
     target_slot = plan.build_location
 
@@ -367,7 +411,7 @@ def settlementCompete(state: BotState, plan: PlanMove) -> float:
         if opponent_id == state.player_id:
             continue
 
-        road_num = getRoadDistanceToSlot(state.katan, opponent_id, target_slot)
+        road_num = getRoadDistanceToSlot(state.katan, opponent_id, target_slot, assumed_roads)
         if road_num < 0:
             continue
 
@@ -396,17 +440,57 @@ def settlementCompete(state: BotState, plan: PlanMove) -> float:
 # ==========================================
 # 分析场景
 # ==========================================
-def maxPotential(state: BotState) -> PlanMove:
-    settlement_plans = getBuildableSlotsAtDistance(state.katan, state.player_id, 3)
-    pass
-    # 需要检查在自己settlement或city周围2-3格的地方所有可以建房子的地方，记录每一个地方建成后的state的score和建成的地方种类（使用PlanMove class记录）
-    # 然后检查所有自己可以升级成city的settlement，在升级后的state的score和建成的地方种类（使用PlanMove class记录）
-    # 
-    # 然后计算每个资源每回合的基础获取期望，按每5个资源分对应资源可以在下回合获取的期望计算（已存在手卡的资源用不算）。
-    # 然后计算bank trade的资源获取效率，每个资源的bank trade效率为（对应资源的回合获取期望 / trade rate）
-    # 然后分别计算达到以上建造计划所需要的资源。
-    # 比如建造一个距离两格的settlement需要两条道路，一个settlement，是3木3砖1羊1草，手里有2砖一草，那么需要计算回合来获得的资源是3木1砖1草。
-    # 然后根据需要的资源和获取期望和bank trade获取效率，算出建成目标需要的回合数。
-    # 再计算每个建造计划的分数，分数为（目标达成后的score - 现有score）/ 预期回合数。
-    # 最后选出建造计划分数最高的那个PlanMove
+def maxPotential(state: BotState) -> list[tuple[PlanMove, float]]:
+    """
+    返回所有的聚居地和城市建造计划，按建造计划的分数排名。越好的计划越靠前。
+    适用于开局，自己胜利分小于4时（不算最长道路和最大军队的成就）
+    """
+    plan_moves = []
+    player = state.katan.players[state.player_id]
+    current_score = state.getScore()
 
+    if player.settlements > 0:
+        settlement_plans = getBuildableSlotsAtDistance(state.katan, state.player_id, 3)
+        for settlement_plan in settlement_plans:
+            # 计算这个计划的资源获取率分数
+            final_score = calculateScoreWithSlot(state, settlement_plan.build_location)
+            for i, road in enumerate(settlement_plan.road_path):
+                success_rate = roadCompete(state, road, assumed_roads=settlement_plan.road_path[:i])
+                final_score *= success_rate
+            final_score *= settlementCompete(state, settlement_plan, settlement_plan.road_path)
+
+            # 计算预计多少回合内实现这个计划
+            need = getInsufficientRequiredResource(
+                state, [Buildable.SETTLEMENT] + [Buildable.ROAD] * len(settlement_plan.road_path))
+            turns = max(getTurnsToGetResources(state, need), 0.5)
+
+            plan_moves.append((settlement_plan, (final_score - current_score) / turns))
+
+    if player.cities > 0:
+        for slot in state.katan.getSettlements(state.player_id):
+            city_plan = PlanMove(Buildable.CITY, slot, [])
+            final_score = calculateScoreWithSlot(state, slot)
+
+            need = getInsufficientRequiredResource(state, [Buildable.CITY])
+            turns = max(getTurnsToGetResources(state, need), 0.5)
+
+            plan_moves.append((city_plan, (final_score - current_score) / turns))
+    
+    # TODO 按分数重新排列plan_moves顺序
+
+    return plan_moves
+
+def maxRacePotential(state: BotState) -> list[tuple[PlanMove, float]]:
+    """
+    返回所有的聚居地和城市建造计划，按建造计划的分数排名。越好的计划越靠前。
+    适用于中局，自己胜利分大于等于4但小于6时。（不算最长道路和最大军队的成就）
+    竞争权重根据自己和领先玩家的vp差距动态调整（差距越大竞争权重越低）
+    """
+    pass
+
+def maxWinPotential(state: BotState) -> list[tuple[PlanMove, float]]:
+    """
+    返回所有的聚居地，城市，道路，发展卡建造计划。
+    适用于大后期，自己分数大于等于6时（不算最长道路和最大军队的成就）
+    """
+    pass

@@ -61,12 +61,12 @@ def chooseInitialRoad(state: BotState, options: list, current_stage: stage.Stage
             continue
 
         if score >= max_score:
-            road_compete_coefficient = roadCompete(state, mid_slot, 0, no_res_build = True)
-            settlement_compete_coefficient = settlementCompete(state, target_move)
+            road_compete_coefficient = roadCompete(state, target_move.road_path[1], 0, no_res_build = True)
+            settlement_compete_coefficient = settlementCompete(state, target_move, assumed_roads=[target_move.road_path[1]])
 
             real_score = score * road_compete_coefficient * settlement_compete_coefficient
             if real_score > max_score:
-                max_score = score
+                max_score = real_score
                 max_slots = [road_to_target]
             elif real_score == max_score:
                 max_slots.append(road_to_target)
