@@ -1,4 +1,4 @@
-# maxRacePotential检查，ai写的代码。现在已知问题是，阻断对方道路计划的分会因为自己的多条道路被计算多次。
+#  将bot_states传入compete函数来避免重复计算
 
 # 继续完成bot_analyze的局势判断
 
