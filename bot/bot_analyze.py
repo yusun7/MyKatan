@@ -437,7 +437,7 @@ def settlementCompete(states: list[BotState], my_player_id: int, plan: PlanMove,
 
 def victoryPointsCompeteWeight(state: BotState, opponent_id: int) -> float:
     """
-    阻断对手拿胜利点的权重，返回 0~1。
+    阻断对手拿胜利点的意愿，返回 0~1。
     分差越小权重越高，分差越大权重越小
     """
     opponent_vp = state.katan.players[opponent_id].vp
@@ -446,9 +446,17 @@ def victoryPointsCompeteWeight(state: BotState, opponent_id: int) -> float:
 
     return 1 - diff_vp / max(opponent_vp, my_vp)
 
+def victoryPointsCompete(state: BotState, my_plan: PlanMove, competitor_plans: dict[int, list[PlanMove]]) -> float:
+    """
+    让对方靠建造聚居地获得胜利点的回合变长带来的优势
+    """
+    #TODO 完成这个函数，对方越接近胜利这个函数返回的数越大，结果需要乘以victoryPointsCompeteWeight。返回的值>1
+    return 1.0
+
+
 def resourceCompeteWeight(state: BotState, opp_state: BotState) -> float:
     """
-    阻断对手获取资源的权重，返回 0~1。
+    阻断对手获取资源的意愿，返回 0~1。
     资源分差越小权重越高，资源分差越大权重越小
     """
     opponent_score = opp_state.getScore()
@@ -456,6 +464,17 @@ def resourceCompeteWeight(state: BotState, opp_state: BotState) -> float:
     diff_score = abs(my_score - opponent_score)
 
     return 1 - diff_score / max(opponent_score, my_score)
+
+def resourceCompete(state: BotState, my_plan: PlanMove, competitor_plans: dict[int, list[PlanMove]]) -> float:
+    """
+    让对方靠建造聚居地增加资源获得率的回合变长带来的优势
+    """
+    #TODO 完成这个函数，对比对手的所有计划，阻断分值最高且回合数最短的计划返回的值最大，否则越小。结果需要乘以resourceCompeteWeight。返回的值>1
+    return 1.0
+
+def getLongestRoadPlan(state: BotState, length: int) -> PlanMove:
+    # TODO 判断最长道路的建造计划的函数, 先尝试连接自己的两部分道路，再考虑延申。
+    return None
 
 # ==========================================
 # 分析场景
@@ -519,11 +538,11 @@ def maxRacePotential(states: list[BotState], my_player_id: int) -> list[tuple[Pl
 
         if state.katan.players[player_id].vp < 6:
             opp_plans = maxPotential(states, player_id)
-            competitor_plans[player_id] = [ opp_plan[0] for opp_plan in opp_plans if opp_plan[0].target_type == Buildable.SETTLEMENT ][:3]
+            competitor_plans[player_id] = [ opp_plan[0] for opp_plan in opp_plans if opp_plan[0].target_type == Buildable.SETTLEMENT ][:5]
         else:
             opp_plans = maxWinPotential(states, player_id)
             competitor_plans[player_id] = [ opp_plan[0] for opp_plan in opp_plans if
-                                        opp_plan[0].target_type == Buildable.SETTLEMENT or opp_plan[0].target_type == Buildable.ROAD ][:3]
+                                        opp_plan[0].target_type == Buildable.SETTLEMENT or opp_plan[0].target_type == Buildable.ROAD ][:5]
 
     if player.settlements > 0:
         settlement_plans = getBuildableSlotsAtDistance(state.katan, my_player_id, 3)
@@ -533,6 +552,8 @@ def maxRacePotential(states: list[BotState], my_player_id: int) -> list[tuple[Pl
             for i, road in enumerate(settlement_plan.road_path):
                 delta_score *= roadCompete(states, my_player_id, road, assumed_roads=settlement_plan.road_path[:i])
             delta_score *= settlementCompete(states, my_player_id, settlement_plan, settlement_plan.road_path, competitor_plans)
+            delta_score *= victoryPointsCompete(state, settlement_plan, competitor_plans)
+            delta_score *= resourceCompete(state, settlement_plan, competitor_plans)
 
             # 计算预计多少回合内实现这个计划
             need = getInsufficientRequiredResource(
@@ -561,4 +582,70 @@ def maxWinPotential(states: list[BotState], my_player_id: int) -> list[tuple[Pla
     返回所有的聚居地，城市，道路，发展卡建造计划。
     适用于大后期，自己分数大于等于6时（不算最长道路和最大军队的成就）
     """
-    pass
+    state = states[my_player_id]
+    plan_moves = []
+    player = state.katan.players[my_player_id]
+
+    if player.settlements > 0:
+        settlement_plans = getBuildableSlotsAtDistance(state.katan, my_player_id, 3)
+        for settlement_plan in settlement_plans:
+            vp_score = 1
+            for i, road in enumerate(settlement_plan.road_path):
+                vp_score *= roadCompete(states, my_player_id, road, assumed_roads=settlement_plan.road_path[:i])
+            vp_score *= settlementCompete(states, my_player_id, settlement_plan, settlement_plan.road_path)
+
+            # 计算预计多少回合内实现这个计划
+            need = getInsufficientRequiredResource(
+                state, [Buildable.SETTLEMENT] + [Buildable.ROAD] * len(settlement_plan.road_path))
+            turns = getTurnsToGetResources(state, need)
+            if turns >= 0:
+                plan_moves.append((settlement_plan, vp_score / max(turns, 0.5)))
+
+    if player.cities > 0:
+        for slot in state.katan.getSettlements(my_player_id):
+            city_plan = PlanMove(Buildable.CITY, slot, [])
+            vp_score = 1
+
+            need = getInsufficientRequiredResource(state, [Buildable.CITY])
+            turns = getTurnsToGetResources(state, need)
+            if turns >= 0:
+                plan_moves.append((city_plan, vp_score / max(turns, 0.5)))
+
+    if len(state.katan.development_cards) > 0:
+        dev_card_plan = PlanMove(Buildable.DEV_CARD, None)
+        vp_score = 0.5
+        if player.is_largest_army:
+            # 当有对手威胁到自己的最大军队成就时dev_card价值上升
+            second_army_size = 0
+            for player_id in range(len(states)):
+                if player_id == my_player_id:
+                    continue
+                if state.katan.players[player_id].army_size > second_army_size:
+                    second_army_size = state.katan.players[player_id].army_size
+            if player.army_size - second_army_size < 2:
+                vp_score = 1
+        else:
+            # 当自己没有最大军队成就时dev_card价值上升
+            vp_score = 1
+        need = getInsufficientRequiredResource(state, [Buildable.DEV_CARD])
+        turns = getTurnsToGetResources(state, need)
+        if turns > 0:
+            plan_moves.append((dev_card_plan, vp_score / max(turns, 0.5)))
+
+    #TODO 计算最大道路的PlanMove
+
+    # 按分数从大到小排序
+    plan_moves.sort(key=lambda x: x[1], reverse=True)
+    
+    return plan_moves
+
+def getPlans(states: list[BotState], my_player_id: int) -> list[tuple[PlanMove, float]]:
+    state = states[my_player_id]
+    vp_point = state.katan.players[my_player_id].vp
+
+    if vp_point < 4:
+        return maxPotential(states, my_player_id)
+    elif vp_point < 6:
+        return maxRacePotential(states, my_player_id)
+    else:
+        return maxWinPotential(states, my_player_id)
