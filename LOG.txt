@@ -1,4 +1,6 @@
-#  将bot_states传入compete函数来避免重复计算
+# 完成bot玩家compete分析
+
+# 完成bot玩家最长道路的分析
 
 # 继续完成bot_analyze的局势判断
 

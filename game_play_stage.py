@@ -199,7 +199,9 @@ class ProductionStage(stage.Stage):
         elif self.substage == self.Substage.ROB_RESOURCE:
             target_player_ids = []
             for slot in self.katan.getTerrianSlotNeighborSlots(self.katan.robber_location):
-                if slot.player_id != -1 and slot.player_id != self.player_id and slot.player_id not in target_player_ids:
+                if (slot.player_id != -1 and slot.player_id != self.player_id and
+                        slot.player_id not in target_player_ids and
+                        len(self.katan.players[slot.player_id].resource_cards) > 0):
                     target_player_ids.append(slot.player_id)
 
             if len(target_player_ids) == 0:

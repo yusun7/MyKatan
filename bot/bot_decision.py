@@ -9,22 +9,25 @@ class BotDecision:
     def __init__(self, katan: game.Katan, player_id: int):
         self.katan = katan
         self.player_id = player_id
-        self.state = bot_state.BotState(katan, player_id)
+        self.states = [ bot_state.BotState(katan, id) for id in range(len(katan.players)) ]
 
     def decideAction(self, option_type: stage.OptionType, options: list, current_stage: stage.Stage) -> tuple[bool, list]:
         """统一行动入口"""
-        self.state.updateCurrentResourceScore()
+        for state in self.states:
+            state.updateCurrentResourceScore()
 
         # 开局阶段判断
         if isinstance(current_stage, game_play_stage.InitialSelectSettlementRound1Stage):
-            return bot_initial_stage.handleInitialSettlementRound1(self.state, option_type, options, current_stage)
+            return bot_initial_stage.handleInitialSettlementRound1(self.states[self.player_id], option_type, options, current_stage)
             
         elif isinstance(current_stage, game_play_stage.InitialSelectSettlementRound2Stage):
-            return bot_initial_stage.handleInitialSettlementRound2(self.state, option_type, options, current_stage)
+            return bot_initial_stage.handleInitialSettlementRound2(self.states[self.player_id], option_type, options, current_stage)
 
         # 产出阶段
         elif isinstance(current_stage, game_play_stage.DiscardResourceStage):
-            return bot_production_stage.handleDiscardResource(self.state, option_type, options, current_stage)
+            return bot_production_stage.handleDiscardResource(self.states, self.player_id, option_type, options, current_stage)
+        elif isinstance(current_stage, game_play_stage.ProductionStage):
+            return bot_production_stage.handleProduction(self.states, self.player_id, option_type, options, current_stage)
 
         
         # 主回合阶段判断

@@ -117,6 +117,31 @@ def calculateScoreWithSlot(state: BotState, slot: game.Slot) -> float:
     state.updateCurrentResourceScore()
     return final_score + port_bonus
 
+def calculateScoreWithNewRobber(state: BotState, new_robber_location: game.TerrianSlot):
+    """
+        计算如果移动盗贼后的资源获取分
+        直接修改 state 的 resource_score 来计算（调度器会负责重置）
+    """
+    state.updateCurrentResourceScore()
+    current_robber_location = state.katan.robber_location
+    if current_robber_location.terrian != game.Terrian.DESERT:
+        score = number_to_score_map.get(current_robber_location.num, 0)
+        for slot in state.katan.getTerrianSlotNeighborSlots(current_robber_location):
+            if slot.player_id != state.player_id:
+                continue
+            state.resource_score[current_robber_location.terrian.resource] += score * slot.vp
+
+    if new_robber_location.terrian != game.Terrian.DESERT:
+        score = number_to_score_map.get(new_robber_location.num, 0)
+        for slot in state.katan.getTerrianSlotNeighborSlots(new_robber_location):
+            if slot.player_id != state.player_id:
+                continue
+            state.resource_score[new_robber_location.terrian.resource] -= score * slot.vp
+
+    final_score = state.getScore()
+    state.updateCurrentResourceScore()
+    return final_score
+
 def getInsufficientRequiredResource(state: BotState, builds: list[Buildable]) -> dict[game.ResourceCard, int]:
     """
     计算建造指定Buildables除了手牌还需要什么resources
