@@ -514,6 +514,7 @@ class SelectPlayerDevCards(player_ui.PlayerUi):
 
         # 渲染资源手牌 
         last_rect = None
+        playable_indexes = self.getPlayableCardIndexes()
         for i, dev_card in enumerate(self.player.development_cards):
             img = pygame.image.load(dev_card.value).convert_alpha()
             img = pygame.transform.smoothscale(img, (90, 120))
@@ -528,10 +529,12 @@ class SelectPlayerDevCards(player_ui.PlayerUi):
             # 如果没有选中的卡，鼠标悬停在卡上，会出现绿框
             if self.selected_card_index == None:
                 if rect.collidepoint(mouse_pos):
-                    last_rect = (i, rect, dev_card)
+                    if i in playable_indexes:
+                        last_rect = (i, rect, dev_card)
+                    else:
+                        last_rect = None
                 elif last_rect != None:
-                    if last_rect[2] != game.DevelopmentCard.VICTORY_POINT:
-                        pygame.draw.rect(self.gameui.ui_screen, hover_color, last_rect[1], 5, 5)
+                    pygame.draw.rect(self.gameui.ui_screen, hover_color, last_rect[1], 5, 5)
                     last_rect = None
 
             # 渲染卡牌
@@ -544,8 +547,7 @@ class SelectPlayerDevCards(player_ui.PlayerUi):
                 pygame.draw.rect(self.gameui.ui_screen, selected_color, rect, 5, 5)
 
         if last_rect != None:
-            if last_rect[2] != game.DevelopmentCard.VICTORY_POINT:
-                pygame.draw.rect(self.gameui.ui_screen, hover_color, last_rect[1], 5, 5)
+            pygame.draw.rect(self.gameui.ui_screen, hover_color, last_rect[1], 5, 5)
 
         # 渲染提示文字
         if self.tip_text:
@@ -594,7 +596,7 @@ class SelectPlayerDevCards(player_ui.PlayerUi):
                 pass # 跳过
             elif select_card[0] == self.selected_card_index:
                 self.selected_card_index = None
-            elif select_card[1] != game.DevelopmentCard.VICTORY_POINT:
+            elif select_card[0] in self.getPlayableCardIndexes():
                 self.selected_card_index = select_card[0]
 
             # 如果确认按钮存在并点在确认按钮上
@@ -698,3 +700,31 @@ class SelectPlayerDevCards(player_ui.PlayerUi):
         x = start_x + dev_index * card_gap
         y = self.gameui.screen_height / 5 * 4      # 展开后的垂直位置（屏幕中间偏下）
         return (x, y)
+
+    def getPlayableCardIndexes(self) -> set[int]:
+        """
+        标记可以打出的Dev Card
+        排除胜利点卡和本回合新抽的
+        """
+        if self.stage == None:
+            return set()          # 查看模式，本来就不能打
+
+        # 拿到一份“可用卡”清单
+        if hasattr(self.stage, "_getUsableDevCards"):
+            usable = self.stage._getUsableDevCards()      # MainStage
+        else:
+            usable = [c for c in self.player.development_cards
+                    if c != game.DevelopmentCard.VICTORY_POINT]   # ProductionStage
+
+        # 把清单转成 {类型: 还剩几张可点}
+        remaining = {}
+        for card in usable:
+            remaining[card] = remaining.get(card, 0) + 1
+
+        # 按手牌顺序，前 N 张同类型的标为可点
+        indexes = set()
+        for i, card in enumerate(self.player.development_cards):
+            if remaining.get(card, 0) > 0:
+                remaining[card] -= 1
+                indexes.add(i)
+        return indexes

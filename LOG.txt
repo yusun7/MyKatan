@@ -1,14 +1,12 @@
-# 完成bot玩家compete分析
+# 继续完成resourceOperation
 
-# 完成bot玩家最长道路的分析
-
-# 继续完成bot_analyze的局势判断
+# 继续完成bot_analyze的局势判断，完成bot玩家compete分析
 
 # 继续制作ai玩家
 
 # ai玩家的思考可能需要异步处理，不然会出现卡顿现象
 
-# 当回合抽到的dev card不能马上使用
+# bot_road_analyze是ai写的，未检查逻辑
 
 # 替换更好看的按钮
 

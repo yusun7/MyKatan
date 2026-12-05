@@ -382,10 +382,13 @@ class MainStage(stage.Stage):
         self.katan = gameui.katan
         self.player = gameui.katan.players[player_id]
         self.player_id = player_id
-        self.dev_card_played = dev_card_played
         self.last_stage = last_stage
         self.substage = self.Substage.WAITING
+
+        # 发展卡数据
+        self.dev_card_played = dev_card_played
         self.dev_card = None
+        self.new_draw_dev_card = []
 
         # Bank trade数据
         self.trade_out_resources = None
@@ -419,7 +422,7 @@ class MainStage(stage.Stage):
             if len(self.player.resource_cards) > 0:
                 options.append(self.Substage.TRADE_WITH_BANK)
                 options.append(self.Substage.TRADE_WITH_PLAYER)
-            if len(self.player.development_cards) > 0 and not self.dev_card_played:
+            if len(self._getUsableDevCards()) > 0 and not self.dev_card_played:
                 options.append(self.Substage.USE_DEV_CARD)
             options.append(self.Substage.END)
             return stage.OptionType.MAIN_STEP, options
@@ -465,7 +468,7 @@ class MainStage(stage.Stage):
             else:
                 return stage.OptionType.NONE, None
         elif self.substage == self.Substage.USE_DEV_CARD:
-            usable_dev_card = [ dev_card for dev_card in self.player.development_cards if dev_card != game.DevelopmentCard.VICTORY_POINT ]
+            usable_dev_card = self._getUsableDevCards()
             if len(usable_dev_card) == 0:
                 self.substage = self.Substage.WAITING
                 return self.options()
@@ -490,6 +493,7 @@ class MainStage(stage.Stage):
                     if dev_card == None:
                         return False, None
                     else:
+                        self.new_draw_dev_card.append(dev_card)
                         return True, [ animation.DevCardAnimation(self.player_id, dev_card, True, self.gameui) ]
                 case self.Substage.BUILD_ROAD | self.Substage.BUILD_CITY | self.Substage.BUILD_SETTLEMENT | \
                      self.Substage.END:
@@ -553,7 +557,7 @@ class MainStage(stage.Stage):
             raise RuntimeError("MainStage不应该可以进入BUILD_DEV_CARD阶段")
         elif self.substage == self.Substage.USE_DEV_CARD:
             dev_card = input[0]
-            if dev_card == game.DevelopmentCard.VICTORY_POINT or dev_card not in self.katan.players[self.player_id].development_cards:
+            if dev_card not in self._getUsableDevCards():
                 return False, None
 
             self.dev_card = dev_card
@@ -690,6 +694,22 @@ class MainStage(stage.Stage):
             resource_count[resource] += 1
             
         return resource_count
+
+    def _getUsableDevCards(self) -> list[game.DevelopmentCard]:
+        # 统计手牌里每种可打出的卡（排除胜利点卡）
+        playable = {}
+        for dev_card in self.player.development_cards:
+            if dev_card == game.DevelopmentCard.VICTORY_POINT:
+                continue
+            playable[dev_card] = playable.get(dev_card, 0) + 1
+
+        # 扣掉本回合抽到的数量（按类型计数，不按具体的卡）
+        for dev_card in self.new_draw_dev_card:
+            if playable.get(dev_card, 0) > 0:
+                playable[dev_card] -= 1
+
+        # 展开成列表
+        return [card for card, count in playable.items() for _ in range(count)]
 
 class PlayerTradeStage(stage.Stage):
     class Substage(Enum):

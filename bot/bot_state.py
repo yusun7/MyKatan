@@ -1,3 +1,4 @@
+from enum import Enum
 import game
 
 # 地块数字对应的几率分数，分数越高数字被投到的几率越高
@@ -14,12 +15,24 @@ number_to_score_map = {
     12: 1
 }
 
+    
+
+class PlanDevCardAction:
+    def __init__(self, dev_card: game.DevelopmentCard):
+        self.dev_card = dev_card
+        self.roads = None
+        self.resources = []
+
 class BotState:
     def __init__(self, katan: game.Katan, player_id: int):
         self.katan = katan
         self.player_id = player_id
         self.resource_score = None
-        self.planned_slot = None
+        self.planned_move = None
+        self.backup_planned_move = None
+        self.planned_action = None
+        self.trade_resources = None
+        self.player_trade_complete = False
         self.updateCurrentResourceScore()
 
     def updateCurrentResourceScore(self):
@@ -74,3 +87,8 @@ class BotState:
                            self.resource_score[game.ResourceCard.ORE] / 2)
 
         return total_score
+
+    def cleanUp(self):
+        self.planned_action = None
+        self.planned_move = None
+        self.player_trade_complete = False

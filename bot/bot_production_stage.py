@@ -1,5 +1,5 @@
-from bot.bot_state import BotState, number_to_score_map
-from bot.bot_analyze import PlanMove, Buildable, getPlans, getInsufficientRequiredResource, calculateScoreWithNewRobber
+from bot.bot_state import BotState
+from bot.bot_analyze import PlanMove, Buildable, getPlans, getInsufficientRequiredResource, calculateScoreWithNewRobber, getWinRate
 import game
 import random
 import stage
@@ -39,18 +39,18 @@ def selectDevCardToplay(states: list[BotState], my_player_id: int, dev_card_list
         return None
 
     target_players = []
-    max_vp = 0
+    max_win_rate = 0
     for state in states:
         if state.player_id == my_player_id:
             continue
-        player_vp = state.katan.players[state.player_id].getRealScore()
-        if player_vp > max_vp:
-            max_vp = player_vp
+        player_win_rate = getWinRate(state)
+        if player_win_rate > max_win_rate:
+            max_win_rate = player_win_rate
             target_players = [state.player_id]
-        elif player_vp == max_vp:
+        elif player_win_rate == max_win_rate:
             target_players.append(state.player_id)
 
-    if max_vp < 7:
+    if max_win_rate < 7:
         if my_state.katan.robber_location.terrian == game.Terrian.DESERT:
             return None
         for slot in my_state.katan.getTerrianSlotNeighborSlots(my_state.katan.robber_location):
@@ -71,15 +71,15 @@ def selectNewRobberLocation(states: list[BotState], my_player_id: int, valid_ter
     terrian_slot_with_score = []
     target_players = []
 
-    max_vp = 0
+    max_win_rate = 0
     for state in states:
         if state.player_id == my_player_id:
             continue
-        player_vp = state.katan.players[state.player_id].getRealScore()
-        if player_vp > max_vp:
+        player_win_rate = getWinRate(state)
+        if player_win_rate > max_win_rate:
             target_players = [state.player_id]
-            max_vp = player_vp
-        elif player_vp == max_vp:
+            max_win_rate = player_win_rate
+        elif player_win_rate == max_win_rate:
             target_players.append(state.player_id)
 
     my_initial_score = states[my_player_id].getScore()
@@ -87,7 +87,7 @@ def selectNewRobberLocation(states: list[BotState], my_player_id: int, valid_ter
         score = 0
         end_score = calculateScoreWithNewRobber(states[my_player_id], terrian_slot)
         if (end_score < my_initial_score):
-            if max_vp < 7:
+            if max_win_rate < 7:
                 continue
             else:
                 score = (end_score - my_initial_score) * 2
@@ -133,7 +133,7 @@ def selectRobPlayer(states: list[BotState], my_player_id: int, valid_rob_players
             players_with_needed.append(player_id)
 
     candidates = players_with_needed if len(players_with_needed) > 0 else valid_rob_players
-    return max(candidates, key=lambda player_id: state.katan.players[player_id].getRealScore())
+    return max(candidates, key=lambda player_id: getWinRate(states[player_id]))
 
 # ==========================================
 # 决策入口

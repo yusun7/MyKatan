@@ -302,9 +302,6 @@ class Katan:
 
         if not self.isSlotsAdjust(slot1, slot2):
             return None
-
-        if (slot1.player_id != -1 and slot1.player_id != player_id) or (slot2.player_id != -1 and slot2.player_id != player_id):
-            return None
         
         connect = False
         if slot1.player_id == player_id or slot2.player_id == player_id:

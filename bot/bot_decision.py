@@ -1,5 +1,6 @@
-import bot.bot_state as bot_state
 import bot.bot_initial_stage as bot_initial_stage
+import bot.bot_main_stage as bot_main_stage
+import bot.bot_state as bot_state
 import bot.bot_production_stage as bot_production_stage
 import game
 import game_play_stage
@@ -19,20 +20,16 @@ class BotDecision:
         # 开局阶段判断
         if isinstance(current_stage, game_play_stage.InitialSelectSettlementRound1Stage):
             return bot_initial_stage.handleInitialSettlementRound1(self.states[self.player_id], option_type, options, current_stage)
-            
         elif isinstance(current_stage, game_play_stage.InitialSelectSettlementRound2Stage):
             return bot_initial_stage.handleInitialSettlementRound2(self.states[self.player_id], option_type, options, current_stage)
-
-        # 产出阶段
+        # 生产阶段判断
         elif isinstance(current_stage, game_play_stage.DiscardResourceStage):
             return bot_production_stage.handleDiscardResource(self.states, self.player_id, option_type, options, current_stage)
         elif isinstance(current_stage, game_play_stage.ProductionStage):
             return bot_production_stage.handleProduction(self.states, self.player_id, option_type, options, current_stage)
-
-        
         # 主回合阶段判断
-        # elif isinstance(current_stage, stage.MainStage):
-        #     return bot_main.handleMainStage(self.state, option_type, options, current_stage)
+        elif isinstance(current_stage, bot_main_stage.MainStage):
+            return bot_main_stage.handleMain(self.states, self.player_id, option_type, options, current_stage)
         
         else:
             raise NotImplementedError(f"Bot 尚未实现当前阶段的决策: {type(current_stage).__name__}")

@@ -13,7 +13,7 @@ class GameControl:
         self.katan = game.Katan(num_player)
         self.gameui = ui.GameUi(self.katan)
         self.current_stage = game_play_stage.InitialSelectSettlementRound1Stage(self.gameui, 0)
-        #self.current_stage = game_play_stage.MainStage(self.gameui, 0) #TODO test
+        # self.current_stage = game_play_stage.MainStage(self.gameui, 0) #TODO test
         self.player_decision = player_decision.PlayerDecision(self.gameui)
         self.updateAll = True
         self.hasUpdate = True
@@ -21,7 +21,7 @@ class GameControl:
         self.game_end = False
 
         # TODO test
-        #self.katan.setSettlement(0, self.katan.slots[0][0], ignoreConnect=True)
+        # self.katan.setSettlement(0, self.katan.slots[0][0], ignoreConnect=True)
         # self.katan.setSettlement(0, self.katan.slots[0][2], ignoreConnect=True)
         # self.katan.setSettlement(0, self.katan.slots[0][4], ignoreConnect=True)
         # self.katan.setSettlement(0, self.katan.slots[0][6], ignoreConnect=True)
@@ -47,10 +47,10 @@ class GameControl:
         # self.katan.players[2].development_cards.extend([game.DevelopmentCard.KNIGHT, game.DevelopmentCard.INVENTION, game.DevelopmentCard.ROAD_BUILDING, game.DevelopmentCard.MONOPOLY, game.DevelopmentCard.VICTORY_POINT])
 
 
-        self.katan.players[1].army_size = 2
-        self.katan.armyIncrease(1)
-        self.katan.players[0].army_size = 2
-        self.katan.armyIncrease(0)
+        # self.katan.players[1].army_size = 2
+        # self.katan.armyIncrease(1)
+        # self.katan.players[0].army_size = 2
+        # self.katan.armyIncrease(0)
 
 
     def run(self):

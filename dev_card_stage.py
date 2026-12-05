@@ -149,7 +149,6 @@ class InventionStage(stage.Stage):
         if len(input) != 2 or self.complete or not self.valid:
             return False, None
 
-        animations = []
         target_player = self.katan.players[self.player_id]
         target_player.development_cards.remove(game.DevelopmentCard.INVENTION)
 
@@ -211,6 +210,7 @@ class KnightStage(stage.Stage):
             return False, None
 
         if self.substage == self.Substage.ROBBER:
+            self.katan.players[self.player_id].development_cards.remove(game.DevelopmentCard.KNIGHT)
             terrian_slot = input[0]
             previous_slot = self.katan.robber_location
             self.katan.setRobber(terrian_slot)
