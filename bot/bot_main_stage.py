@@ -438,6 +438,44 @@ def nextMovement(states: list[BotState], my_player_id: int,
     state.cleanUp()
     return MainStage.Substage.END
 
+def buildRoad(states: list[BotState], my_player_id: int, options: list[tuple[game.Slot, game.Slot]], current_stage: MainStage) -> list:
+    state = states[my_player_id]
+    source = None
+    if len(state.planned_move.road_path) > 0:
+        source = state.planned_move
+    elif len(state.backup_planned_move.road_path) > 0:
+        source = state.backup_planned_move
+    else:
+        raise RuntimeError(f"handleMain: 计划里没有道路却进入道路分支")
+
+    road = source.road_path[0]
+    slot1, slot2 = game.Katan.orderSlots(road[0], road[1])
+    if (slot1, slot2) not in options:
+        raise RuntimeError(f"handleMain: 计划里的道路不在可建造道路里 state={state} options={options}")
+    
+    success, animations = current_stage.choose([(slot1, slot2)])
+    if success:
+        trimmed = None
+        if source.target_type == Buildable.ROAD and len(source.road_path) > 0:
+            if len(source.road_path) > 1:
+                trimmed = PlanMove(source.target_type, source.build_location, source.road_path[1:])
+            else:
+                trimmed = None
+        elif source.target_type == Buildable.SETTLEMENT and len(source.road_path) > 0:
+            trimmed = PlanMove(source.target_type, source.build_location, source.road_path[1:])
+        else:
+            raise RuntimeError("handleMain: 未找到需要删除的道路")
+        
+        if source is state.planned_move:
+            state.planned_move = trimmed
+        else:
+            state.backup_planned_move = trimmed
+        
+        return animations
+    else:
+        raise RuntimeError(f"handleMain: ROAD决策失败 road={road}, options={options}")
+
+
 # ==========================================
 # 决策入口
 # ==========================================
@@ -448,17 +486,42 @@ def handleMain(states: list[BotState], my_player_id: int, option_type: stage.Opt
         if success:
             return True, animations
         else:
-            raise RuntimeError(f"handleMain: next_move={next_move}, options={options}")
+            raise RuntimeError(f"handleMain:MAIN_STEP决策失败 next_move={next_move}, options={options}")
     elif option_type == stage.OptionType.ROAD:
-        pass # build road
+        animations = buildRoad(states, my_player_id, options, current_stage)
+        return True, animations
     elif option_type == stage.OptionType.SLOT:
-        pass #TODO 需要区分建聚居地和建城市
+        slot = states[my_player_id].planned_move.build_location
+        if slot is not None and slot in options:
+            success, animations = current_stage.choose([slot])
+            if success:
+                states[my_player_id].planned_move = None
+                return True, animations
+
+        raise RuntimeError(f"handleMain: SLOT决策失败 slot={slot}, options={options}")
     elif option_type == stage.OptionType.RESOURCE_CARD_IN_HAND:
-        pass #TODO 需要区分bank_trade 和player_trade
+        trade_out = states[my_player_id].trade_resources[0]
+        success, animations = current_stage.choose(trade_out)
+        if success:
+            return True, animations
+        else:
+            raise RuntimeError(f"handleMain: RESOURCE_CARD_IN_HAND决策失败 trade_out={trade_out}, options={options}")
     elif option_type == stage.OptionType.RESOURCE:
-        pass # bank_trade 2
+        trade_in = states[my_player_id].trade_resources[1]
+        success, animations = current_stage.choose(trade_in)
+        if success:
+            if current_stage.substage == MainStage.Substage.TRADE_WITH_PLAYER_2:
+                states[my_player_id].player_trade_complete = True
+            return True, animations
+        else:
+            raise RuntimeError(f"handleMain: RESOURCE决策失败 trade_in={trade_in}, options={options}")
     elif option_type == stage.OptionType.DEVELOPMENT_CARD_IN_HAND:
-        pass # use dev card
+        dev_card = states[my_player_id].planned_action.dev_card
+        success, animations = current_stage.choose([dev_card])
+        if success:
+            return True, animations
+        else:
+            raise RuntimeError(f"handleMain:DEVELOPMENT_CARD_IN_HAND决策失败 dev_card={dev_card}, options={options}")
 
 # TODO 处理两个trade stage
 

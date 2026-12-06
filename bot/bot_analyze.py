@@ -239,8 +239,10 @@ def getBuildableSlotsAtDistance(katan: game.Katan, player_id: int, distance: int
                     anchors.add(slot)
         for road in katan.roads:
             if road.player_id == player_id:
-                anchors.add(road.slot1)
-                anchors.add(road.slot2)
+                if road.slot1.player_id == -1 or road.slot1.player_id == player_id:
+                    anchors.add(road.slot1)
+                if road.slot2.player_id == -1 or road.slot2.player_id == player_id:
+                    anchors.add(road.slot2)
         start_slots = sorted(anchors, key = lambda slot: slot.position)
 
     if not start_slots:

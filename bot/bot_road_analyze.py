@@ -35,7 +35,7 @@ def longestPathInGraph(adjacency: dict[game.Slot, set[game.Slot]],
         nonlocal best_length, best_path
 
         length = len(path) - 1
-        if length > best_length:
+        if not best_path or length > best_length:
             best_length = length
             best_path = list(path)
 
