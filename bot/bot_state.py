@@ -91,4 +91,5 @@ class BotState:
     def cleanUp(self):
         self.planned_action = None
         self.planned_move = None
+        self.backup_planned_move = None
         self.player_trade_complete = False

@@ -417,7 +417,8 @@ class MainStage(stage.Stage):
                len(self.katan.development_cards) > 0:
                 options.append(self.Substage.BUILD_DEV_CARD)
             if resource_count[game.ResourceCard.WOOD] > 0 and \
-               resource_count[game.ResourceCard.BRICK] > 0:
+               resource_count[game.ResourceCard.BRICK] > 0 and \
+                len(self.katan.getBuildableRoads(self.player_id)) > 0:
                 options.append(self.Substage.BUILD_ROAD)
             if len(self.player.resource_cards) > 0:
                 options.append(self.Substage.TRADE_WITH_BANK)

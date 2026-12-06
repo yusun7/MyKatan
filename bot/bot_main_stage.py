@@ -311,11 +311,14 @@ def resourceOperation(states: list[BotState], my_player_id: int,
 def nextMovement(states: list[BotState], my_player_id: int,
                  options: list[MainStage.Substage], main_stage:MainStage) -> MainStage.Substage:
     state = states[my_player_id]
+    player = state.katan.players[my_player_id]
 
     if state.planned_move == None:
         plan_moves = getPlans(states, my_player_id)
         if len(plan_moves) > 0:
             state.planned_move = plan_moves[0][0]
+            if len(state.planned_move.road_path) == 0:
+                state.backup_planned_move = next((plan for plan, _ in plan_moves if len(plan.road_path) > 0), None)
         else:
             # 完全没有计划时，抽发展卡
             print(f"Warning: player {my_player_id} 没有任何计划")
@@ -327,7 +330,7 @@ def nextMovement(states: list[BotState], my_player_id: int,
     insufficient_resource_map = getInsufficientRequiredResource(state, builds)
     insufficient_resources = [card for card, count in insufficient_resource_map.items() for _ in range(count)]
 
-    usable_dev_card = list(state.katan.players[my_player_id].development_cards)
+    usable_dev_card = list(player.development_cards)
     for dev_card in main_stage.new_draw_dev_card:
         if dev_card in usable_dev_card:
             usable_dev_card.remove(dev_card)
@@ -348,7 +351,7 @@ def nextMovement(states: list[BotState], my_player_id: int,
         else:
             raise RuntimeError(f"未知Buildable值: {state.planned_move.target_type}")
     else:
-        action = resourceOperation(states, my_player_id, insufficient_resources, options, usable_dev_card, main_stage)
+        action = resourceOperation(states, my_player_id, insufficient_resources, options, usable_dev_card)
         if action != None:
             return action
 
@@ -369,10 +372,69 @@ def nextMovement(states: list[BotState], my_player_id: int,
 
     if (MainStage.Substage.USE_DEV_CARD in options and
             game.DevelopmentCard.KNIGHT in usable_dev_card):
-        pass # TODO 为了成就打骑士卡
+        my_army_size = player.army_size
+        max_opp_army_size = 2
+        for player_id in range(len(states)):
+            if player_id == my_player_id:
+                continue
+            max_opp_army_size = max(max_opp_army_size, state.katan.players[player_id].army_size)
 
-    # TODO　调整手牌
+        if my_army_size == max_opp_army_size:
+            state.planned_action = PlanDevCardAction(game.DevelopmentCard.KNIGHT)
+            return MainStage.Substage.USE_DEV_CARD
 
+    resource_scores = [ (res, score) for res, score in state.resource_score.items() ]
+    total_score = sum(score for _, score in resource_scores)
+    if len(player.resource_cards) + total_score / 5 / 2 > 7:
+        # 手牌过多
+        plan_move = state.planned_move
+        if state.planned_move.target_type == Buildable.ROAD and state.backup_planned_move is not None:
+            plan_move = state.backup_planned_move
+        tradable_resources = {res: max(0, player.resource_cards.count(res) - plan_move.required_resources[res]) for res in game.ResourceCard}
+
+        # 尝试交换发展卡
+        if MainStage.Substage.BUILD_DEV_CARD in options and \
+                (tradable_resources[game.ResourceCard.WHEAT] > 0 and 
+                 tradable_resources[game.ResourceCard.WOOL] > 0 and
+                 tradable_resources[game.ResourceCard.ORE] > 0):
+            return MainStage.Substage.BUILD_DEV_CARD
+
+        # 尝试使用bank trade交换需要的稀有资源
+        resource_scores.sort(key=lambda item: item[1])
+        trade_rates = player.trade_rates
+        trade_out = []
+        trade_in = []
+        for resource, count in tradable_resources.items():
+            if len(player.resource_cards) + total_score / 5 / 2 - len(trade_out) <= 7:
+                # 手牌够少了，不用继续换了
+                break
+
+            trade_in_count = count // trade_rates[resource]
+            if trade_in_count == 0:
+                continue
+
+            # 找trade_in的元素
+            remain = trade_in_count
+            for res, _ in resource_scores:
+                trade_count = min(remain, insufficient_resource_map[res])
+                trade_in.extend([res] * trade_count)
+                insufficient_resource_map[res] -= trade_count
+                remain -= trade_count
+                if remain == 0:
+                    break
+
+            trade_out.extend([resource] * (trade_in_count - remain) * trade_rates[resource])
+
+        if len(trade_out) > 0:
+            state.trade_resources = (trade_out, trade_in)
+            return MainStage.Substage.TRADE_WITH_BANK
+
+        if MainStage.Substage.BUILD_ROAD in options and \
+                (tradable_resources[game.ResourceCard.WOOD] > 0 and
+                tradable_resources[game.ResourceCard.BRICK] > 0) and \
+                (state.backup_planned_move is not None and len(state.backup_planned_move.road_path) > 0):
+            return MainStage.Substage.BUILD_ROAD
+        
     state.cleanUp()
     return MainStage.Substage.END
 

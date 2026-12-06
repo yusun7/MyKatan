@@ -662,6 +662,9 @@ class Katan:
         return True
 
     def getBuildableRoads(self, player_id: int) -> list[tuple[Slot, Slot]]:
+        if self.players[player_id].roads == 0:
+            return []
+
         anchors = set()
         result = set()
 
