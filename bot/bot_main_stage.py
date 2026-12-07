@@ -2,7 +2,7 @@ from bot.bot_state import BotState, PlanDevCardAction
 from bot.bot_analyze import PlanMove, Buildable, getPlans, getInsufficientRequiredResource, getTurnsToGetResources, getWinRate
 import bot.bot_road_analyze as bot_road_analyze
 import game
-from game_play_stage import MainStage
+from game_play_stage import MainStage, PlayerTradeStage
 import stage
 
 # ==========================================
@@ -173,6 +173,23 @@ def playerTradePlan(states: list[BotState], my_player_id: int,
 
     state.trade_resources = (best_trade_out, list(required_resources))
     return True
+
+def playerCounterTradePlan(states: list[BotState], my_player_id: int, offer_player_id: int,
+                           trade_out: dict[game.ResourceCard, int], trade_in: dict[game.ResourceCard, int]) -> bool:
+    """
+    是否接受或提出counter trade
+    如果接受或提出counter trade，返回True，否则返回False。
+    """
+    opp_win_rate = getWinRate(states[offer_player_id])
+    if opp_win_rate >= 7:
+        return False
+
+    
+    # TODO 我没有对方需要的资源时拒绝。
+    # 获取所有计划、资源分list。计算出当前期望分最高的计划。在所有计划中取资源分最多的5个，加当前最好的计划。
+    # 每一个计划看对方是否有我需要的资源，和是否能以对方和我都接受的比例兑换（我是优势方所以比例要大于等于1：1），如果没有则这个计划作废，如果有计算并记录期望分。
+    # 找出所有期望分最高的计划和counter trade的组合，如果counter trade和对方提出的不一样需要提出counter trade。
+    # 如果没有超过现有期望分最高的counter trade，那么拒绝交易
 
 def longestRoadPlan(states: list[BotState], my_player_id: int) -> PlanMove:
     """
@@ -522,6 +539,30 @@ def handleMain(states: list[BotState], my_player_id: int, option_type: stage.Opt
             return True, animations
         else:
             raise RuntimeError(f"handleMain:DEVELOPMENT_CARD_IN_HAND决策失败 dev_card={dev_card}, options={options}")
+    else:
+        raise RuntimeError(f"未知handleMain的option_type: {option_type}")
+
+def handlePlayerTrade(states: list[BotState], my_player_id: int, offer_player_id: int, option_type: stage.OptionType, options: list, current_stage: stage.Stage) -> tuple[bool, list]:
+    if option_type == stage.OptionType.TRADE_OFFER:
+        accept = False
+        if playerCounterTradePlan(states, my_player_id, offer_player_id, options[0], options[1]):
+            if states[my_player_id].trade_resources is None:
+                accept = True
+            else:
+                accept = PlayerTradeStage.Substage.COUNTER_OFFER
+
+        success, animations = current_stage.choose([accept])
+        if success:
+            return True, animations
+        else:
+            raise RuntimeError(f"handlePlanerTrade:TRADE_OFFER决策失败 accept={accept} options={options}")
+    elif option_type == stage.OptionType.RESOURCE_CARD_IN_HAND:
+        pass
+    elif option_type == stage.OptionType.RESOURCE:
+        # TODO 结束时需要清理state
+        pass
+    else:
+        raise RuntimeError(f"未知handlePlayerTrade的option_type: {option_type}")
 
 # TODO 处理两个trade stage
 

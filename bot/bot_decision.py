@@ -19,9 +19,9 @@ class BotDecision:
 
         # 开局阶段判断
         if isinstance(current_stage, game_play_stage.InitialSelectSettlementRound1Stage):
-            return bot_initial_stage.handleInitialSettlementRound1(self.states[self.player_id], option_type, options, current_stage)
+            return bot_initial_stage.handleInitialSettlementRound1(self.states, self.player_id, option_type, options, current_stage)
         elif isinstance(current_stage, game_play_stage.InitialSelectSettlementRound2Stage):
-            return bot_initial_stage.handleInitialSettlementRound2(self.states[self.player_id], option_type, options, current_stage)
+            return bot_initial_stage.handleInitialSettlementRound2(self.states, self.player_id, option_type, options, current_stage)
         # 生产阶段判断
         elif isinstance(current_stage, game_play_stage.DiscardResourceStage):
             return bot_production_stage.handleDiscardResource(self.states, self.player_id, option_type, options, current_stage)

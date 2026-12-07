@@ -329,23 +329,29 @@ class TradeOfferUi(player_ui.PlayerUi):
             self.gameui.addRenderBoxes([self.counteroffer_button_rect])
 
     def mouseDownEvent(self, event) -> tuple[bool, list]:
-        if event.button != LEFT_BUTTON:
+        if event.button == LEFT_BUTTON:
+            if self.accept_button_rect.collidepoint(event.pos):
+                success, animations = self.stage.choose([True])
+                if success:
+                    return True, animations
+            elif self.counteroffer_button_rect.collidepoint(event.pos):
+                success, animations = self.stage.choose([game_play_stage.PlayerTradeStage.Substage.COUNTER_OFFER])
+                if success:
+                    return True, animations
+            elif self.refuse_button_rect.collidepoint(event.pos):
+                success, animations = self.stage.choose([False])
+                if success:
+                    return True, animations
+
             return False, None
-
-        if self.accept_button_rect.collidepoint(event.pos):
-            success, animations = self.stage.choose([True])
-            if success:
-                return True, animations
-        elif self.counteroffer_button_rect.collidepoint(event.pos):
-            success, animations = self.stage.choose([game_play_stage.PlayerTradeStage.Substage.COUNTER_OFFER])
-            if success:
-                return True, animations
-        elif self.refuse_button_rect.collidepoint(event.pos):
-            success, animations = self.stage.choose([False])
+        elif event.button == RIGHT_BUTTON:
+            success, animations = self.stage.choose([])
             if success:
                 return True, animations
 
-        return False, None
+            return False, None
+        else:
+            return False, None
 
     def cleanup_ui(self):
         for rect in self.backup_rects:

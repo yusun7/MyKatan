@@ -1,4 +1,4 @@
-# 继续完成resourceOperation
+# 玩家交易需要改成所有玩家接受和提出counter trade后，发起者再选择和谁交易
 
 # 继续完成bot_analyze的局势判断，完成bot玩家compete分析
 

@@ -652,7 +652,7 @@ class MainStage(stage.Stage):
             next_player_id = self.player_id + 1 if self.player_id + 1 != len(self.gameui.katan.players) else 0
             
             # trade_in_resource和trade_out_resource调换位置，因为对于交易对象trade_in和trade_out是反过来的
-            return PlayerTradeStage(self.gameui, self.player_id, next_player_id, self.trade_in_resources, self.trade_out_resources, self)
+            return PlayerTradeStage(self.gameui, self.player_id, next_player_id, self.trade_in_resources, self.trade_out_resources, {}, self)
         elif self.substage != self.Substage.END:
             self.substage = self.Substage.WAITING
             return self
@@ -722,7 +722,7 @@ class PlayerTradeStage(stage.Stage):
 
     def __init__(self, gameui: ui.GameUi, offer_player_id: int, player_id: int, 
                  trade_out_resources: dict[game.ResourceCard, int], trade_in_resources: dict[game.ResourceCard, int],
-                 last_stage: stage.Stage):
+                 trade_record: dict[int, tuple[list[game.ResourceCard], list[game.ResourceCard]]], last_stage: stage.Stage):
         self.gameui = gameui
         self.katan = gameui.katan
         self.offer_player_id = offer_player_id
@@ -734,11 +734,13 @@ class PlayerTradeStage(stage.Stage):
 
         # 内部控制数据
         self.substage = self.Substage.ACCEPT
-        self.accept_stage = None
 
         # counter offer数据
         self.counter_trade_out_resources = None
         self.counter_trade_in_resources = None
+
+        # 所有trade的记录(相对于发起者)
+        self.trade_records = trade_record
 
     def options(self) -> tuple[stage.OptionType, list]:
         if self.substage == self.Substage.ACCEPT:
@@ -817,25 +819,25 @@ class PlayerTradeStage(stage.Stage):
 
     def nextStage(self) -> stage.Stage:
         if self.substage == self.Substage.ACCEPT2:
-            self.substage = self.Substage.TRADE_END
             # trade_in_resource和trade_out_resource调换位置，因为对于交易对象trade_in和trade_out是反过来的
             if self.counter_trade_out_resources == None:
-                self.accept_stage = PlayerTradeAcceptStage(self.gameui, self.player_id, self.offer_player_id, self.trade_in_resources, self.trade_out_resources, self)
+                self.trade_records[self.player_id] = (self.trade_in_resources, self.trade_out_resources)
             else:
-                self.accept_stage = PlayerTradeAcceptStage(self.gameui, self.player_id, self.offer_player_id, self.counter_trade_in_resources, self.counter_trade_out_resources, self)
-            
-            return self.accept_stage
-        elif self.substage != self.Substage.TRADE_END:
+                self.trade_records[self.player_id] = (self.counter_trade_in_resources, self.counter_trade_out_resources)
+        elif self.substage == self.Substage.TRADE_END:
+            # 交易被拒绝，不加入交易记录
+            pass
+        else:
             return self
 
         next_player_id = self.player_id + 1
         if next_player_id >= len(self.gameui.katan.players):
             next_player_id = 0
 
-        if (self.accept_stage != None and self.accept_stage.accepted) or next_player_id == self.offer_player_id:
-            return self.last_stage
+        if next_player_id == self.offer_player_id:
+            return PlayerTradeAcceptStage(self.gameui, self.offer_player_id, self.trade_records, self.last_stage)
         else:
-            return PlayerTradeStage(self.gameui, self.offer_player_id, next_player_id, self.trade_out_resources, self.trade_in_resources, self.last_stage)
+            return PlayerTradeStage(self.gameui, self.offer_player_id, next_player_id, self.trade_out_resources, self.trade_in_resources, self.trade_records, self.last_stage)
             
     # 检查玩家是否有足够的资源
     def _playerResourcesCheck(self, resources:dict[game.ResourceCard, int]) -> bool:
@@ -861,57 +863,111 @@ class PlayerTradeStage(stage.Stage):
         return resource_count
 
 class PlayerTradeAcceptStage(stage.Stage):
-    def __init__(self, gameui: ui.GameUi, offer_player_id: int, player_id: int, 
-                 trade_out_resources: dict[game.ResourceCard, int], trade_in_resources: dict[game.ResourceCard, int],
+    class Substage(Enum):
+        SELECT = 0
+        ACCEPT = 1
+        END = 2
+
+    def __init__(self, gameui: ui.GameUi, player_id: int, 
+                 trade_record:dict[int, tuple[dict[game.ResourceCard, int], dict[game.ResourceCard, int]]],
                  last_stage: stage.Stage):
         self.gameui = gameui
         self.katan = gameui.katan
-        self.offer_player_id = offer_player_id # 交易发起人id
         self.player_id = player_id
-        self.trade_out_resources = trade_out_resources
-        self.trade_in_resources = trade_in_resources
+        self.player = self.katan.players[self.player_id]
+        self.trade_record = trade_record
         self.last_stage = last_stage
-        self.accepted = False
-        self.complete = False
+        self.substage = self.Substage.SELECT
+
+        self.selected_player_id = None
 
     def options(self) -> tuple[stage.OptionType, list]:
-        if self.complete:
+        if self.substage == self.Substage.SELECT:
+            player_ids = list(self.trade_record.keys())
+            if len(player_ids) > 0:
+                return stage.OptionType.PLAYER, player_ids
+            else:
+                # 没有更多交易者，交易结束
+                self.substage = self.Substage.END
+                return self.options()
+        elif self.substage == self.Substage.ACCEPT:
+            return stage.OptionType.TRADE_OFFER, [self.trade_record[self.selected_player_id][0], self.trade_record[self.selected_player_id][1]]
+        else:
             return stage.OptionType.NONE, None
-
-        return stage.OptionType.TRADE_OFFER, [self.trade_out_resources, self.trade_in_resources]
+        
 
     def choose(self, input: list) -> tuple[bool, list]:
-        if self.complete:
+        if self.substage == self.Substage.SELECT:
+            if len(input) == 0:
+                self.substage = self.Substage.END
+                return True, []
+
+            self.selected_player_id = input[0]
+            self.substage = self.Substage.ACCEPT
+            return True, []
+        elif self.substage == self.Substage.ACCEPT:
+            if len(input) == 0:
+                self.selected_player_id = None
+                self.substage = self.Substage.SELECT
+                return True, []
+
+            if input[0] != True:
+                # 拒绝交易
+                del self.trade_record[self.selected_player_id]
+                self.substage = self.Substage.SELECT
+                return True, []
+            else:
+                if not self._playerResourcesCheck(self.trade_record[self.selected_player_id][0]):
+                    return False, None
+
+                # 交易成功
+                animations = []
+                offer_player_x, offer_player_y, _, _ = self.player.pannel_pos.move(100, 75)
+                selected_player_x, selected_player_y, _, _ = self.katan.players[self.selected_player_id].pannel_pos.move(100, 75)
+                delay_frame = 0
+                # 交易玩家交换资源
+                for resource, count in self.trade_record[self.selected_player_id][0].items():
+                    for _ in range(count):
+                        self.katan.giveResource(self.selected_player_id, resource, self.player_id)
+                        animations.append(animation.ResourceCardAnimation(resource, (offer_player_x, offer_player_y), (selected_player_x, selected_player_y), self.gameui, delay=delay_frame))
+                        delay_frame += 3
+
+                for resource, count in self.trade_record[self.selected_player_id][1].items():
+                    for _ in range(count):
+                        self.katan.giveResource(self.player_id, resource, self.selected_player_id)
+                        animations.append(animation.ResourceCardAnimation(resource, (selected_player_x, selected_player_y), (offer_player_x, offer_player_y), self.gameui, delay=delay_frame))
+                        delay_frame += 3
+
+                self.substage = self.Substage.END
+                return True, animations
+        else:
             return False, None
 
-        if len(input) == 0 or input[0] != True:
-            # 拒绝交易
-            self.complete = True
-            return True, []
-
-        self.complete = True
-        self.accepted = True
-        animations = []
-        offer_player_x, offer_player_y, _, _ = self.katan.players[self.offer_player_id].pannel_pos.move(100, 75)
-        player_x, player_y, _, _ = self.katan.players[self.player_id].pannel_pos.move(100, 75)
-        delay_frame = 0
-        # 交易发起的玩家将资源交给同意的玩家
-        for resource, count in self.trade_out_resources.items():
-            for _ in range(count):
-                self.katan.giveResource(self.offer_player_id, resource, self.player_id)
-                animations.append(animation.ResourceCardAnimation(resource, (offer_player_x, offer_player_y), (player_x, player_y), self.gameui, delay=delay_frame))
-                delay_frame += 3
-
-        for resource, count in self.trade_in_resources.items():
-            for _ in range(count):
-                self.katan.giveResource(self.player_id, resource, self.offer_player_id)
-                animations.append(animation.ResourceCardAnimation(resource, (player_x, player_y), (offer_player_x, offer_player_y), self.gameui, delay=delay_frame))
-                delay_frame += 3
-
-        return True, animations
-
     def nextStage(self) -> stage.Stage:
-        if not self.complete:
+        if self.substage != self.Substage.END:
             return self
 
         return self.last_stage
+
+    # 检查玩家是否有足够的资源
+    def _playerResourcesCheck(self, resources:dict[game.ResourceCard, int]) -> bool:
+            player_resource_count = self._resource_list_to_count(self.player.resource_cards)
+
+            for resource, count in resources.items():
+                if player_resource_count[resource] < count:
+                    return False
+
+            return True
+
+    def _resource_list_to_count(self, resources: list[game.ResourceCard]) -> dict[game.ResourceCard, int]:
+        resource_count = {
+            game.ResourceCard.WOOD: 0,
+            game.ResourceCard.BRICK: 0,
+            game.ResourceCard.WOOL: 0,
+            game.ResourceCard.WHEAT: 0,
+            game.ResourceCard.ORE: 0
+        }
+        for resource in resources:
+            resource_count[resource] += 1
+            
+        return resource_count

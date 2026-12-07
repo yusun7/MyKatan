@@ -103,7 +103,7 @@ class PlayerDecision:
             if isinstance(self.current_stage, game_play_stage.PlayerTradeStage):
                 self.option_ui = main_stage_player_ui.TradeOfferUi(self.current_stage.offer_player_id, self.current_stage.player_id, self.gameui, self.options, self.current_stage)
             elif isinstance(self.current_stage, game_play_stage.PlayerTradeAcceptStage):
-                self.option_ui = main_stage_player_ui.TradeOfferUi(self.current_stage.offer_player_id, self.current_stage.player_id, self.gameui, self.options, self.current_stage, allow_counter_trade=False)
+                self.option_ui = main_stage_player_ui.TradeOfferUi(self.current_stage.player_id, self.current_stage.selected_player_id, self.gameui, self.options, self.current_stage, allow_counter_trade=False)
             else:
                 raise RuntimeError("只有在PlayerTradeStage阶段有TradeOfferUi")
         else:

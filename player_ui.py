@@ -223,7 +223,6 @@ class SelectPlayerButton(PlayerUi):
             self.backup_rects = None # 被按钮遮盖部分的位置
 
     def render(self):
-        color = (255,255,255)
         hover_color = (30, 200, 30)
         mouse_pos = pygame.mouse.get_pos()
 
@@ -233,12 +232,14 @@ class SelectPlayerButton(PlayerUi):
             needBackup = True
 
         for target_player_id in self.target_player_ids:
+            color = self.gameui.katan.players[target_player_id].color
             hitbox = self.gameui.katan.players[target_player_id].pannel_pos
             if needBackup:
                 backup_rect = hitbox.inflate(20, 20)
                 self.backup_rects.append(backup_rect)
 
-            pygame.draw.rect(self.gameui.ui_screen, hover_color if hitbox.collidepoint(mouse_pos) else ui.color_over_time(color, self.player.color), hitbox, 3, 20)
+            pygame.draw.rect(self.gameui.ui_screen, hover_color + (100,) if hitbox.collidepoint(mouse_pos) else ui.color_over_time(color, self.player.color) + (100,), hitbox, border_radius=10)
+            pygame.draw.rect(self.gameui.ui_screen, hover_color if hitbox.collidepoint(mouse_pos) else ui.color_over_time(color, self.player.color), hitbox, width=3, border_radius=10)
             self.gameui.addRenderBoxes([hitbox])
 
     def mouseDownEvent(self, event) -> tuple[bool, list]:

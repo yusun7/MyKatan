@@ -307,7 +307,7 @@ def getLongestRoadPlan(states: list[BotState], my_player_id: int, length: int,
     component_info.sort(key=lambda info: info[1], reverse=True)
 
     if component_info[0][1] >= length:
-        return PlanMove(Buildable.ROAD, None, []), 1.0
+        return None
 
     # 2. 资源分只在需要排序时才预计算
     spot_scores = None
@@ -386,5 +386,5 @@ def getLongestRoadPlan(states: list[BotState], my_player_id: int, length: int,
     checked.sort(key=lambda item: (-(item[1] / max(len(item[0]), 1)), len(item[0])))
     edges, rate = checked[0]
 
-    plan = PlanMove(Buildable.ROAD, edges[-1][1] if edges else None, edges)
+    plan = PlanMove(Buildable.ROAD, None, edges)
     return plan, rate

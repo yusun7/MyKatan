@@ -28,11 +28,14 @@ class BotState:
         self.katan = katan
         self.player_id = player_id
         self.resource_score = None
+
+        # 回合内缓存
         self.planned_move = None
         self.backup_planned_move = None
         self.planned_action = None
         self.trade_resources = None
         self.player_trade_complete = False
+
         self.updateCurrentResourceScore()
 
     def updateCurrentResourceScore(self):
@@ -93,3 +96,4 @@ class BotState:
         self.planned_move = None
         self.backup_planned_move = None
         self.player_trade_complete = False
+        self.trade_resources = None
