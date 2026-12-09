@@ -32,5 +32,7 @@ class BotDecision:
             return bot_main_stage.handleMain(self.states, self.player_id, option_type, options, current_stage)
         elif isinstance(current_stage, game_play_stage.PlayerTradeStage):
             return bot_main_stage.handlePlayerTrade(self.states, self.player_id, current_stage.offer_player_id, option_type, options, current_stage)
+        elif isinstance(current_stage, game_play_stage.PlayerTradeAcceptStage):
+            return bot_main_stage.handlePlayerTradeAccept(self.states, self.player_id, option_type, options, current_stage)
         else:
             raise NotImplementedError(f"Bot 尚未实现当前阶段的决策: {type(current_stage).__name__}")

@@ -18,10 +18,17 @@ number_to_score_map = {
     
 
 class PlanDevCardAction:
-    def __init__(self, dev_card: game.DevelopmentCard):
+    def __init__(self, dev_card: game.DevelopmentCard, roads: list[tuple[game.Slot, game.Slot]] = None, resources: list[game.ResourceCard] = []):
         self.dev_card = dev_card
-        self.roads = None
-        self.resources = []
+        self.roads = roads
+        self.resources = resources
+
+class PlayerTradeAcceptAction:
+    def __init__(self):
+        self.decided = False
+        self.counter_offers:dict[int, tuple[dict[game.ResourceCard, int], dict[game.ResourceCard, int]]] = {}
+        self.accepted_players:list[int] = []
+        self.current_player_id = None
 
 class BotState:
     def __init__(self, katan: game.Katan, player_id: int):
@@ -35,6 +42,7 @@ class BotState:
         self.planned_action = None
         self.trade_resources = None
         self.player_trade_complete = False
+        self.skip_monoply = False
 
         self.updateCurrentResourceScore()
 
@@ -97,3 +105,4 @@ class BotState:
         self.backup_planned_move = None
         self.player_trade_complete = False
         self.trade_resources = None
+        self.skip_monoply = False

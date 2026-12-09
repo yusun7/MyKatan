@@ -661,7 +661,7 @@ def getRawPlans(states: list[BotState], my_player_id: int) -> tuple[list[tuple[P
     return plan_moves, competitor_plans
 
 def getPlans(states: list[BotState], my_player_id: int) -> list[tuple[PlanMove, float]]:
-    plan_moves, competitor_plans = getRawPlans()
+    plan_moves, competitor_plans = getRawPlans(states, my_player_id)
 
     plan_moves = [ (plan_move, calculateFinalScore(states, my_player_id, plan_move, score, competitor_plans=competitor_plans)) for plan_move, score in plan_moves ]
     plan_moves.sort(key=lambda x: x[1], reverse=True)

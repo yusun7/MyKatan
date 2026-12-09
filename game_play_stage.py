@@ -902,7 +902,11 @@ class PlayerTradeAcceptStage(stage.Stage):
                 self.substage = self.Substage.END
                 return True, []
 
-            self.selected_player_id = input[0]
+            player_id = input[0]
+            if player_id not in self.trade_record:
+                return False, []
+            
+            self.selected_player_id = player_id
             self.substage = self.Substage.ACCEPT
             return True, []
         elif self.substage == self.Substage.ACCEPT:

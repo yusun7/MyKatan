@@ -1,4 +1,4 @@
-from bot.bot_state import BotState, PlanDevCardAction
+from bot.bot_state import BotState, PlanDevCardAction, PlayerTradeAcceptAction
 from bot.bot_analyze import PlanMove, Buildable, getPlans, getRawPlans, calculateFinalScore, getInsufficientRequiredResource, getTurnsToGetResources, getWinRate
 import bot.bot_road_analyze as bot_road_analyze
 import game
@@ -369,6 +369,64 @@ def playerCounterTradePlan(states: list[BotState], my_player_id: int, offer_play
         state.trade_resources = (trade_out_list, counter_trade_in[0][0])
         return True
 
+def playerAcceptTrade(states: list[BotState], my_player_id: int) -> int:
+    """
+    判断是否接受和任何玩家达成交易，返回player_id或None
+    """
+    state = states[my_player_id]
+    player = state.katan.players[my_player_id]
+    player_trade_accept_action: PlayerTradeAcceptAction = states[my_player_id].planned_action
+    min_win_rate_player:tuple[float, int] = None
+    for player_id in player_trade_accept_action.accepted_players:
+        win_rate = getWinRate(states[player_id])
+        if win_rate >= 7:
+            continue
+        elif min_win_rate_player is None or win_rate < min_win_rate_player[0]:
+            min_win_rate_player = (win_rate, player_id)
+
+    if min_win_rate_player is not None:
+        return min_win_rate_player[1]
+
+    # 我对每种资源愿意付出的最高比例
+    my_win_rate = getWinRate(state)
+    max_ratio = 2 if my_win_rate < 4 else 3
+    my_ratio_limit = {res: min(state.resource_score[res] // 3 + 1, max_ratio) for res in game.ResourceCard}
+    valid_counter_trade_players = []
+    for player_id, counter_offer in player_trade_accept_action.counter_offers.items():
+        counter_trade_out, counter_trade_in = counter_offer
+        trade_in = {res:state.trade_resources[1].count(res) for res in game.ResourceCard}
+
+        if counter_trade_in != trade_in:
+            # 对方给的资源我不要
+            continue
+
+        tradable_resources = {res: max(0, player.resource_cards.count(res) - state.planned_move.required_resources[res]) for res in game.ResourceCard}
+        if any(tradable_resources[resource] < count for resource, count in counter_trade_out.items()):
+            # 对方要的资源我不能给或给不出
+            continue
+
+        resource_score = 0
+        for resource, count in counter_trade_out.items():
+            resource_score += count * (6 // my_ratio_limit[resource])
+        if resource_score > sum(trade_in.values()) * 6:
+            # 对方要的太多
+            continue
+                
+        valid_counter_trade_players.append(player_id)
+
+    min_win_rate_player:tuple[float, int] = None
+    for player_id in valid_counter_trade_players:
+        win_rate = getWinRate(states[player_id])
+        if win_rate >= 7:
+            continue
+        elif min_win_rate_player is None or win_rate < min_win_rate_player[0]:
+            min_win_rate_player = (win_rate, player_id)
+
+    if min_win_rate_player is not None:
+        return min_win_rate_player[1]
+    
+    return None
+
 def longestRoadPlan(states: list[BotState], my_player_id: int) -> PlanMove:
     """
     在以下情况下返回最长道路计划
@@ -414,6 +472,53 @@ def longestRoadPlan(states: list[BotState], my_player_id: int) -> PlanMove:
 
     return None
 
+def useMonopolyCard(states: list[BotState], my_player_id: int) -> bool:
+    """
+    决定是否用Monopoly发展卡，如果是的填写planned_action并返回True
+    """
+    raw_plans, competitor_plans = getRawPlans(states, my_player_id)
+
+    current_scores = [calculateFinalScore(states, my_player_id, plan, score, competitor_plans=competitor_plans) for plan, score in raw_plans]
+    current_score = max(current_scores, default=0)
+
+    katan = states[my_player_id].katan
+    monopoly_result:dict[game.ResourceCard, tuple[float, int]] = {}
+    for resource in game.ResourceCard:
+        target_resource_count = sum(player.resource_cards.count(resource) for player_id, player in enumerate(katan.players) if player_id != my_player_id)
+        resource_after = getResourceAfterTrade(katan.players[my_player_id].resource_cards,
+                                               {res:0 for res in game.ResourceCard},
+                                               {res:(target_resource_count if resource == res else 0) for res in game.ResourceCard})
+
+        max_final_score = 0
+        for plan, score in raw_plans:
+            final_score = calculateFinalScore(states, my_player_id, plan, score, resource_after, competitor_plans)
+            if (final_score >= current_score * 4 and
+                    final_score > max_final_score and
+                    not (current_score <= 0 and target_resource_count < len(katan.players) * 2)):
+                max_final_score = final_score
+        if max_final_score != 0:
+            monopoly_result[resource] = (max_final_score, target_resource_count)
+
+    resource_to_choose = None
+    max_score = 0
+    max_resource_gain = 0
+    for resource, score_count in monopoly_result.items():
+        score, count = score_count
+        if count > max_resource_gain:
+            max_resource_gain = count
+            max_score = score
+            resource_to_choose = resource
+        elif count == max_resource_gain and score > max_score:
+            max_score = score
+            resource_to_choose = resource
+
+    states[my_player_id].skip_monoply = True
+    if resource_to_choose is None:
+        return False
+    else:
+        states[my_player_id].planned_action = PlanDevCardAction(game.DevelopmentCard.MONOPOLY, resources=[resource_to_choose])
+        return True
+
 def resourceOperation(states: list[BotState], my_player_id: int,
                       required_resources: list[game.ResourceCard], available_options: list[MainStage.Substage],
                       usable_dev_card: list[game.DevelopmentCard]) -> MainStage.Substage:
@@ -424,13 +529,18 @@ def resourceOperation(states: list[BotState], my_player_id: int,
     player = state.katan.players[my_player_id]
     plan_move = state.planned_move
 
+    if (MainStage.Substage.USE_DEV_CARD in available_options and
+            game.DevelopmentCard.MONOPOLY in usable_dev_card and
+            not state.skip_monoply and
+            useMonopolyCard(states, my_player_id)):
+        return MainStage.Substage.USE_DEV_CARD
+
     # 缺木头或砖时, 如果可能先使用Road Building发展卡
     if (MainStage.Substage.USE_DEV_CARD in available_options and 
             game.DevelopmentCard.ROAD_BUILDING in usable_dev_card and 
             len(plan_move.road_path) > 0):
         if game.ResourceCard.WOOD in required_resources or game.ResourceCard.BRICK in required_resources:
-            state.planned_action = PlanDevCardAction(game.DevelopmentCard.ROAD_BUILDING)
-            state.planned_action.roads = plan_move.road_path
+            state.planned_action = PlanDevCardAction(game.DevelopmentCard.ROAD_BUILDING, roads=plan_move.road_path)
             return MainStage.Substage.USE_DEV_CARD
 
     tradable_resources = {res: max(0, player.resource_cards.count(res) - plan_move.required_resources[res]) for res in game.ResourceCard}
@@ -443,54 +553,14 @@ def resourceOperation(states: list[BotState], my_player_id: int,
     if (MainStage.Substage.USE_DEV_CARD in available_options and
             game.DevelopmentCard.INVENTION in usable_dev_card and
             len(required_resources) <= 2):
-        state.planned_action = PlanDevCardAction(game.DevelopmentCard.INVENTION)
-        state.planned_action.resources = required_resources
+        state.planned_action = PlanDevCardAction(game.DevelopmentCard.INVENTION, resources=required_resources)
         return MainStage.Substage.USE_DEV_CARD
 
     if (MainStage.Substage.USE_DEV_CARD in available_options and
-            game.DevelopmentCard.MONOPOLY in usable_dev_card):
-        need_count = {res: required_resources.count(res) for res in game.ResourceCard}
-        trade_rate = state.katan.players[my_player_id].trade_rates
-
-        best_resource = None
-        best_gain = 0
-        for resource in game.ResourceCard:
-            # 抢这张牌能拿到几张
-            gain = sum(state.katan.players[pid].resource_cards.count(resource)
-                    for pid in range(len(states)) if pid != my_player_id)
-
-            new_need = dict(need_count)
-            new_tradable = dict(tradable_resources)
-
-            used_for_need = min(new_need[resource], gain)
-            new_need[resource] -= used_for_need
-            new_tradable[resource] += gain - used_for_need
-
-            num_required = sum(count for _, count in new_need.items())
-            for res, count in new_tradable.items():
-                num_required -= count // trade_rate[res]
-                if num_required <= 0:
-                    break
-
-            if num_required > 0:
-                continue
-
-            if gain > best_gain:
-                best_gain = gain
-                best_resource = resource
-            elif gain == best_gain and resource in required_resources:
-                best_resource = resource
-
-        if best_resource is not None:
-            state.planned_action = PlanDevCardAction(game.DevelopmentCard.MONOPOLY)
-            state.planned_action.resources = [best_resource]
-            return MainStage.Substage.USE_DEV_CARD
-
-    if (MainStage.Substage.USE_DEV_CARD in available_options and
             game.DevelopmentCard.KNIGHT in usable_dev_card and
-            len(required_resources) == 1):
-        state.planned_action = PlanDevCardAction(game.DevelopmentCard.KNIGHT)
-        state.planned_action.resources = required_resources
+            len(required_resources) == 1 and
+            sum(player.resource_cards.count(required_resources[0]) for player_id, player in enumerate(state.katan.players) if player_id != my_player_id) > 0):
+        state.planned_action = PlanDevCardAction(game.DevelopmentCard.KNIGHT, resources=required_resources)
         return MainStage.Substage.USE_DEV_CARD
 
     if bankTradePlan(states, my_player_id, tradable_resources, required_resources):
@@ -752,14 +822,58 @@ def handlePlayerTrade(states: list[BotState], my_player_id: int, offer_player_id
     else:
         raise RuntimeError(f"未知handlePlayerTrade的option_type: {option_type}")
 
-def handlePlayerTradeAccept(states: list[BotState], my_player_id: int, opp_player_id: int, option_type: stage.OptionType, options: list, current_stage: stage.Stage) -> tuple[bool, list]:
-    #TODO 如果有人直接接受trade offer，选最win_rate最低的那个人交易。
-    # 如果只有counter trade需要记录并分析可行性，在可行的counter trade里选win_rate最低的那个人交易
-    # 因为是跨阶段分析，需要在bot_state里缓存信息
+def handlePlayerTradeAccept(states: list[BotState], my_player_id: int, option_type: stage.OptionType, options: list, current_stage: stage.Stage) -> tuple[bool, list]:
+    state = states[my_player_id]
     if option_type == stage.OptionType.PLAYER:
-        pass
+        if not isinstance(state.planned_action, PlayerTradeAcceptAction):
+            state.planned_action = PlayerTradeAcceptAction()
+
+        for player_id in options:
+            if player_id in state.planned_action.accepted_players or player_id in state.planned_action.counter_offers:
+                continue
+            else:
+                success, animations = current_stage.choose([player_id])
+                if success:
+                    state.planned_action.current_player_id = player_id
+                    return True, animations
+                else:
+                    raise RuntimeError(f"handlePlayerTradeAccept:PLAYER决策失败 player_id={player_id} options={options}")
+
+        player_id = playerAcceptTrade(states, my_player_id)
+        if player_id is None:
+            success, animations = current_stage.choose([])
+            if success:
+                state.planned_action = None
+                return True, animations
+        else:
+            success, animations = current_stage.choose([player_id])
+            if success:
+                state.planned_action.decided = True
+                return True, animations
+        raise RuntimeError(f"handlePlayerTradeAccept:PLAYER决策失败 player_id= options={options}")
+
+
     elif option_type == stage.OptionType.TRADE_OFFER:
-        pass
+        if state.planned_action.decided:
+            success, animations = current_stage.choose([True])
+            if success:
+                state.planned_action = None
+                return True, animations
+            else:
+                raise RuntimeError(f"handlePlayerTradeAccept:TRADE_OFFER决策失败 value={True} options={options}")
+        else:
+            trade_out = {res:state.trade_resources[0].count(res) for res in game.ResourceCard}
+            trade_in = {res:state.trade_resources[1].count(res) for res in game.ResourceCard}
+            if (trade_out, trade_in) == (options[0], options[1]):
+                state.planned_action.accepted_players.append(state.planned_action.current_player_id)
+            else:
+                state.planned_action.counter_offers[state.planned_action.current_player_id] = (options[0], options[1])
+
+            success, animations = current_stage.choose([])
+            if success:
+                return True, animations
+            else:
+                raise RuntimeError(f"handlePlayerTradeAccept:TRADE_OFFER决策失败 value= options={options}")
     else:
         raise RuntimeError(f"未知handlePlayerTradeAccept的option_type: {option_type}")
 
