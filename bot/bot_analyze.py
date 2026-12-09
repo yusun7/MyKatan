@@ -628,10 +628,9 @@ def maxWinPotential(states: list[BotState], my_player_id: int) -> list[tuple[Pla
     
     return plan_moves
 
-def getPlans(states: list[BotState], my_player_id: int) -> list[tuple[PlanMove, float]]:
+def getRawPlans(states: list[BotState], my_player_id: int) -> tuple[list[tuple[PlanMove, float]], dict[int, list[PlanMove]]]:
     state = states[my_player_id]
     win_rate = getWinRate(state)
-
     plan_moves = None
     competitor_plans = None
 
@@ -658,6 +657,11 @@ def getPlans(states: list[BotState], my_player_id: int) -> list[tuple[PlanMove, 
                                             opp_plan[0].target_type == Buildable.SETTLEMENT or opp_plan[0].target_type == Buildable.ROAD ][:5]
     else:
         plan_moves = maxWinPotential(states, my_player_id)
+
+    return plan_moves, competitor_plans
+
+def getPlans(states: list[BotState], my_player_id: int) -> list[tuple[PlanMove, float]]:
+    plan_moves, competitor_plans = getRawPlans()
 
     plan_moves = [ (plan_move, calculateFinalScore(states, my_player_id, plan_move, score, competitor_plans=competitor_plans)) for plan_move, score in plan_moves ]
     plan_moves.sort(key=lambda x: x[1], reverse=True)

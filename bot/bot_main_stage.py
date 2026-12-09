@@ -1,5 +1,5 @@
 from bot.bot_state import BotState, PlanDevCardAction
-from bot.bot_analyze import PlanMove, Buildable, getPlans, getInsufficientRequiredResource, getTurnsToGetResources, getWinRate
+from bot.bot_analyze import PlanMove, Buildable, getPlans, getRawPlans, calculateFinalScore, getInsufficientRequiredResource, getTurnsToGetResources, getWinRate
 import bot.bot_road_analyze as bot_road_analyze
 import game
 from game_play_stage import MainStage, PlayerTradeStage
@@ -8,6 +8,90 @@ import stage
 # ==========================================
 # 辅助工具
 # ==========================================
+
+def getTradeTargetCards(resource_ratio_pool: list[tuple[int, dict[game.ResourceCard, int]]],
+                        resource_value_count: int, 
+                        resource_needed: dict[game.ResourceCard, int] = None, reverse = False) -> list[game.ResourceCard]:
+    """
+    计算应该用什么资源来达成目标数的资源交换。
+    返回交易最多卡牌的计划
+    resource_data: 手卡里的资源、比例、数量
+    target_resource_count: 目标交换资源数量
+    """
+    resource_ratio_pool.sort(key=lambda item: item[0], reverse=reverse)
+
+    resource_to_trade = []
+    if len(resource_ratio_pool) == 0:
+        return None
+    elif len(resource_ratio_pool) == 1:
+        progress = 0
+        ratio = resource_ratio_pool[0][0]
+        resource_pool = resource_ratio_pool[0][1]
+        while resource_value_count > 0:
+            target_resource = max(resource_pool, key=resource_pool.get)
+            if resource_needed is not None:
+                for resource, count in resource_needed.items():
+                    if count > 0 and resource_pool.get(resource, 0) > 0:
+                        target_resource = resource
+                        break
+
+            if resource_pool[target_resource] > 0:
+                resource_pool[target_resource] -= 1
+                if resource_needed is not None:
+                    resource_needed[target_resource] -= 1
+                resource_to_trade.append(target_resource)
+                progress += 1
+                if progress == ratio:
+                    progress = 0
+                    resource_value_count -= 1
+            else:
+                # 资源不足以交换需要的资源数量
+                return None
+    else:
+        resource_count = sum(
+            sum(res_pool.values()) // ratio
+            for ratio, res_pool in resource_ratio_pool[1:])
+        progress = 0
+        ratio = resource_ratio_pool[0][0]
+        resource_pool = resource_ratio_pool[0][1]
+        while resource_count < resource_value_count:
+            target_resource = max(resource_pool, key=resource_pool.get)
+            if resource_pool[target_resource] > 0:
+                resource_pool[target_resource] -= 1
+                resource_to_trade.append(target_resource)
+                progress += 1
+                if progress == ratio:
+                    progress = 0
+                    resource_value_count -= 1
+            else:
+                # 资源不足以交换需要的资源数量
+                return None
+
+        sub_resource_to_trade = getTradeTargetCards(resource_ratio_pool[1:], resource_value_count, resource_needed, reverse)
+        if sub_resource_to_trade == None:
+            return None
+        resource_to_trade.extend(sub_resource_to_trade)
+
+    return resource_to_trade
+
+def getResourceAfterTrade(resources: list[game.ResourceCard],
+                          trade_out: dict[game.ResourceCard, int],
+                          trade_in: dict[game.ResourceCard, int]) -> list[game.ResourceCard]:
+    resource_in_hand = list(resources)
+
+    for resource, count in trade_out.items():
+        for _ in range(count):
+            if resource in resource_in_hand:
+                resource_in_hand.remove(resource)
+            else:
+                return None
+
+    for resource, count in trade_in.items():
+        for _ in range(count):
+            resource_in_hand.append(resource)
+
+    return resource_in_hand
+
 def fallbackBankTradePlan(states: list[BotState], my_player_id: int) -> bool:
     """
     无法完成整个计划，尝试完成部分计划，每次尝试换出一条路所需的资源。
@@ -113,13 +197,10 @@ def playerTradePlan(states: list[BotState], my_player_id: int,
     if len(required_resources) == 0:
         return False
 
-    win_rate = getWinRate(state)
-    if win_rate >= 7:
-        return False
-
     # 我对每种资源愿意付出的最高比例
+    win_rate = getWinRate(state)
     max_ratio = 2 if win_rate < 4 else 3
-    my_ratio_limit = {res: min(state.resource_score[res] // 3  + 1, max_ratio) for res in game.ResourceCard}
+    my_ratio_limit = {res: min(state.resource_score[res] // 3 + 1, max_ratio) for res in game.ResourceCard}
 
     trade_in_num = len(required_resources)
     required_count = {res: required_resources.count(res) for res in game.ResourceCard}
@@ -136,7 +217,7 @@ def playerTradePlan(states: list[BotState], my_player_id: int,
 
         # 逐资源算比例，筛掉"这个比例我现在不能给"的资源
         opponent_state = states[player_id]
-        pools = []   # (比例, 能换几份, 资源)
+        resource_ratio_pool:dict[int, dict[game.ResourceCard, int]] = {}
         for resource in game.ResourceCard:
             count = tradable_resources.get(resource, 0)
             if count <= 0:
@@ -146,23 +227,17 @@ def playerTradePlan(states: list[BotState], my_player_id: int,
             if ratio > my_ratio_limit[resource]:
                 continue          # 我舍不得按这个比例给
 
-            units = count // ratio
-            if units > 0:
-                pools.append((ratio, units, resource))     
+            if ratio in resource_ratio_pool:
+                resource_ratio_pool[ratio][resource] = count
+            else:
+                resource_ratio_pool[ratio] = {resource: count}
 
         # 付出最多牌：优先消耗比例高的资源（自己产能高、不稀有的）
-        pools.sort(key=lambda item: item[0], reverse=True)
-        trade_out = []
-        remaining = trade_in_num
-        for ratio, units, resource in pools:
-            use = min(units, remaining)
-            trade_out.extend([resource] * (use * ratio))
-            remaining -= use
-            if remaining == 0:
-                break
+        pool = list(resource_ratio_pool.items())
+        trade_out = getTradeTargetCards(pool, trade_in_num)
 
         # 凑不够，看下一个对手
-        if remaining > 0:
+        if trade_out == None:
             continue
 
         if best_trade_out is None or len(trade_out) > len(best_trade_out):
@@ -180,16 +255,119 @@ def playerCounterTradePlan(states: list[BotState], my_player_id: int, offer_play
     是否接受或提出counter trade
     如果接受或提出counter trade，返回True，否则返回False。
     """
+    # 对手接近胜利，拒绝交易
     opp_win_rate = getWinRate(states[offer_player_id])
     if opp_win_rate >= 7:
         return False
 
-    
-    # TODO 我没有对方需要的资源时拒绝。
-    # 获取所有计划、资源分list。计算出当前期望分最高的计划。在所有计划中取资源分最多的5个，加当前最好的计划。
-    # 每一个计划看对方是否有我需要的资源，和是否能以对方和我都接受的比例兑换（我是优势方所以比例要大于等于1：1），如果没有则这个计划作废，如果有计算并记录期望分。
-    # 找出所有期望分最高的计划和counter trade的组合，如果counter trade和对方提出的不一样需要提出counter trade。
-    # 如果没有超过现有期望分最高的counter trade，那么拒绝交易
+    state = states[my_player_id]
+    resources_count = {res: 0 for res in game.ResourceCard}
+    for resource in state.katan.players[my_player_id].resource_cards:
+        resources_count[resource] += 1
+
+    current_plans = getPlans(states, my_player_id)
+    max_final_score = 0
+    if len(current_plans) > 0:
+        max_final_score = current_plans[0][1]
+
+    # 我对每种资源可以获得的最高比例
+    offer_win_rate = getWinRate(states[offer_player_id])
+    max_ratio = 2 if offer_win_rate < 4 else 3
+    my_ratio = {res: min(state.resource_score[res] // 3 + 1, max_ratio) for res in game.ResourceCard}
+
+    raw_plans, competitor_plans = getRawPlans(states, my_player_id)
+
+    """
+    返回一个计划在交易后的预期分数
+    """
+    def getPlanScoreAfterTrade(plan_move: PlanMove, trade_in: dict[game.ResourceCard, int], score: float) -> float:
+        resource_after_trade = getResourceAfterTrade(state.katan.players[my_player_id].resource_cards, trade_out, trade_in)
+        if resource_after_trade is None:
+            # 手牌资源不足，拒绝交易
+            return -1
+
+        allow_partial = False
+        for resource, count in trade_in.items():
+            if count > 0 and state.resource_score[resource] < 3:
+                allow_partial = True
+                break
+
+        plan_denied = False
+        builds = []
+        if plan_move.target_type == Buildable.ROAD:
+            builds.extend([Buildable.ROAD] * len(plan_move.road_path))
+        elif plan_move.target_type == Buildable.SETTLEMENT:
+            builds.extend([Buildable.SETTLEMENT] + [Buildable.ROAD] * len(plan_move.road_path))
+        else:
+            builds.append(plan_move.target_type)
+
+        if not allow_partial:
+            insufficent_resources = getInsufficientRequiredResource(state, builds, resource_after_trade)
+            if sum(count for _, count in insufficent_resources.items()) > 0:
+                plan_denied = True
+
+        if plan_denied:
+            return -1
+        else:
+            return calculateFinalScore(states, my_player_id, plan_move, score, resource_after_trade, competitor_plans)
+
+    counter_trade_in:list[tuple[list[game.ResourceCard], float]] = []
+    for plan_move, score in raw_plans:
+        final_score = getPlanScoreAfterTrade(plan_move, trade_in, score)
+        if final_score > max_final_score:
+            # 可以让计划收益和成功率更高，接受交易
+            return True
+
+        if any(trade_out.get(res, 0) > 0 and resources_count[res] - trade_out[res] < count
+               for res, count in plan_move.required_resources.items()):
+            # 需求的资源被trade_out，跳过这个计划
+            continue
+
+        # 计算出新的trade_in
+        opp_hand = {res: state.katan.players[offer_player_id].resource_cards.count(res) for res in game.ResourceCard}
+        trade_unit = sum(trade_out.values())
+        resource_ratio_pool:dict[int, dict[game.ResourceCard, int]] = {}
+        for resource in game.ResourceCard:
+            count = opp_hand.get(resource, 0)
+            if count <= 0 or trade_out.get(resource, 0) > 0:
+                continue
+
+            ratio = states[offer_player_id].resource_score[resource] // 3 + 1
+            if ratio < my_ratio[resource]:
+                continue          # 我获得的太少
+
+            if ratio in resource_ratio_pool:
+                resource_ratio_pool[ratio][resource] = count
+            else:
+                resource_ratio_pool[ratio] = {resource: count}
+
+        builds = []
+        if plan_move.target_type == Buildable.ROAD:
+            builds.extend([Buildable.ROAD] * len(plan_move.road_path))
+        elif plan_move.target_type == Buildable.SETTLEMENT:
+            builds.extend([Buildable.SETTLEMENT] + [Buildable.ROAD] * len(plan_move.road_path))
+        else:
+            builds.append(plan_move.target_type)
+
+        # 优先获取最稀有的资源（自己产能低、稀有的）
+        pool = list(resource_ratio_pool.items())
+        insufficient_resource = getInsufficientRequiredResource(state, builds)
+        new_trade_in = getTradeTargetCards(pool, trade_unit, resource_needed=insufficient_resource, reverse=True)
+        if new_trade_in is None:
+            continue
+        new_trade_in_dict = {res: new_trade_in.count(res) for res in game.ResourceCard}
+        
+        final_score = getPlanScoreAfterTrade(plan_move, new_trade_in_dict, score)
+        if final_score > max_final_score:
+            counter_trade_in.append((new_trade_in, final_score))
+
+    if len(counter_trade_in) == 0:
+        return False
+    else:
+        counter_trade_in.sort(key=lambda x: x[1], reverse=True)
+        trade_out_list = [ res for res, count in trade_out.items() for _ in range(count) ]
+        state.trade_resources = (trade_out_list, counter_trade_in[0][0])
+        return True
 
 def longestRoadPlan(states: list[BotState], my_player_id: int) -> PlanMove:
     """
@@ -544,6 +722,7 @@ def handleMain(states: list[BotState], my_player_id: int, option_type: stage.Opt
 
 def handlePlayerTrade(states: list[BotState], my_player_id: int, offer_player_id: int, option_type: stage.OptionType, options: list, current_stage: stage.Stage) -> tuple[bool, list]:
     if option_type == stage.OptionType.TRADE_OFFER:
+        states[my_player_id].trade_resources = None
         accept = False
         if playerCounterTradePlan(states, my_player_id, offer_player_id, options[0], options[1]):
             if states[my_player_id].trade_resources is None:
@@ -557,12 +736,30 @@ def handlePlayerTrade(states: list[BotState], my_player_id: int, offer_player_id
         else:
             raise RuntimeError(f"handlePlanerTrade:TRADE_OFFER决策失败 accept={accept} options={options}")
     elif option_type == stage.OptionType.RESOURCE_CARD_IN_HAND:
-        pass
+        trade_out = states[my_player_id].trade_resources[0]
+        success, animations = current_stage.choose(trade_out)
+        if success:
+            return True, animations
+        else:
+            raise RuntimeError(f"handlerPlanerTrade:RESOURCE_CARD_IN_HAND决策失败 trade_out={trade_out} options={options}")
     elif option_type == stage.OptionType.RESOURCE:
-        # TODO 结束时需要清理state
-        pass
+        trade_in = states[my_player_id].trade_resources[1]
+        success, animations = current_stage.choose(trade_in)
+        if success:
+            return True, animations
+        else:
+            raise RuntimeError(f"handlerPlanerTrade:RESOURCE决策失败 trade_in={trade_in} options={options}")
     else:
         raise RuntimeError(f"未知handlePlayerTrade的option_type: {option_type}")
 
-# TODO 处理两个trade stage
+def handlePlayerTradeAccept(states: list[BotState], my_player_id: int, opp_player_id: int, option_type: stage.OptionType, options: list, current_stage: stage.Stage) -> tuple[bool, list]:
+    #TODO 如果有人直接接受trade offer，选最win_rate最低的那个人交易。
+    # 如果只有counter trade需要记录并分析可行性，在可行的counter trade里选win_rate最低的那个人交易
+    # 因为是跨阶段分析，需要在bot_state里缓存信息
+    if option_type == stage.OptionType.PLAYER:
+        pass
+    elif option_type == stage.OptionType.TRADE_OFFER:
+        pass
+    else:
+        raise RuntimeError(f"未知handlePlayerTradeAccept的option_type: {option_type}")
 
