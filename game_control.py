@@ -1,12 +1,11 @@
 import animation
 import game
-import game_play_stage
-import main_stage_player_ui
+import stage.game_play_stage as game_play_stage
 import player_decision
-import player_ui
+import game_ui.player_ui as player_ui
 import pygame
-import stage
-import ui
+import stage.stage as stage
+import game_ui.ui as ui
 
 class GameControl:
     def __init__(self, num_player: int):

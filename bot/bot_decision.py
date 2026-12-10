@@ -3,10 +3,10 @@ import bot.bot_initial_stage as bot_initial_stage
 import bot.bot_main_stage as bot_main_stage
 import bot.bot_state as bot_state
 import bot.bot_production_stage as bot_production_stage
-import dev_card_stage
+import stage.dev_card_stage as dev_card_stage
 import game
-import game_play_stage
-import stage
+import stage.game_play_stage as game_play_stage
+from stage.stage import Stage, OptionType
 
 class BotDecision:
     def __init__(self, katan: game.Katan, player_id: int):
@@ -14,7 +14,7 @@ class BotDecision:
         self.player_id = player_id
         self.states = [ bot_state.BotState(katan, id) for id in range(len(katan.players)) ]
 
-    def decideAction(self, option_type: stage.OptionType, options: list, current_stage: stage.Stage) -> tuple[bool, list]:
+    def decideAction(self, option_type: OptionType, options: list, current_stage: Stage) -> tuple[bool, list]:
         """统一行动入口"""
         for state in self.states:
             state.updateCurrentResourceScore()

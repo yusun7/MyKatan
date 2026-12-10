@@ -2,11 +2,11 @@ from enum import Enum
 import animation
 import game
 import random
-import stage
-import ui
+from stage.stage import Stage, OptionType
+import game_ui.ui as ui
 
-class MonopolyStage(stage.Stage):
-    def __init__(self, gameui: ui.GameUi, player_id: int, last_stage: stage.Stage):
+class MonopolyStage(Stage):
+    def __init__(self, gameui: ui.GameUi, player_id: int, last_stage: Stage):
         self.gameui = gameui
         self.katan = gameui.katan
         self.player_id = player_id
@@ -14,15 +14,15 @@ class MonopolyStage(stage.Stage):
         self.valid = game.DevelopmentCard.MONOPOLY in self.katan.players[self.player_id].development_cards
         self.complete = False
 
-    def options(self) -> tuple[stage.OptionType, list]:
+    def options(self) -> tuple[OptionType, list]:
         if not self.valid:
             self.complete = True
-            return stage.OptionType.NONE, None
+            return OptionType.NONE, None
 
         if self.complete:
-            return stage.OptionType.NONE, None
+            return OptionType.NONE, None
 
-        return stage.OptionType.RESOURCE, [
+        return OptionType.RESOURCE, [
             1,
             game.ResourceCard.WOOD,
             game.ResourceCard.BRICK,
@@ -56,16 +56,16 @@ class MonopolyStage(stage.Stage):
         self.complete = True
         return True, animations
 
-    def nextStage(self) -> stage.Stage:
+    def nextStage(self) -> Stage:
         return self.last_stage
 
-class RoadBuildingStage(stage.Stage):
+class RoadBuildingStage(Stage):
     class Substage(Enum):
         ROAD1 = 0
         ROAD2 = 1
         END = 2
 
-    def __init__(self, gameui: ui.GameUi, player_id: int, last_stage: stage.Stage):
+    def __init__(self, gameui: ui.GameUi, player_id: int, last_stage: Stage):
         self.gameui = gameui
         self.katan = gameui.katan
         self.player_id = player_id
@@ -73,24 +73,24 @@ class RoadBuildingStage(stage.Stage):
         self.valid = game.DevelopmentCard.ROAD_BUILDING in self.katan.players[self.player_id].development_cards
         self.substage = self.Substage.ROAD1
 
-    def options(self) -> tuple[stage.OptionType, list]:
+    def options(self) -> tuple[OptionType, list]:
         if not self.valid:
             self.substage = self.Substage.END
-            return stage.OptionType.NONE, None
+            return OptionType.NONE, None
 
         if self.katan.players[self.player_id].roads == 0:
             self.substage = self.Substage.END
-            return stage.OptionType.NONE, None
+            return OptionType.NONE, None
 
         if self.substage == self.Substage.END:
-            return stage.OptionType.NONE, None
+            return OptionType.NONE, None
 
         roads = self.katan.getBuildableRoads(self.player_id)
         if len(roads) == 0:
             self.substage = self.Substage.END
-            return stage.OptionType.NONE, None
+            return OptionType.NONE, None
 
-        return stage.OptionType.ROAD, roads
+        return OptionType.ROAD, roads
 
     def choose(self, input: list) -> tuple[bool, list[animation.Animation]]:
         if len(input) == 0 or self.substage == self.Substage.END:
@@ -114,14 +114,14 @@ class RoadBuildingStage(stage.Stage):
 
         return True, animations
 
-    def nextStage(self) -> stage.Stage:
+    def nextStage(self) -> Stage:
         if self.substage == self.Substage.ROAD2:
             raise RuntimeError("MonopolyStage还没结束时无法进入下个阶段")
 
         return self.last_stage
 
-class InventionStage(stage.Stage):
-    def __init__(self, gameui: ui.GameUi, player_id: int, last_stage: stage.Stage):
+class InventionStage(Stage):
+    def __init__(self, gameui: ui.GameUi, player_id: int, last_stage: Stage):
         self.gameui = gameui
         self.katan = gameui.katan
         self.player_id = player_id
@@ -129,15 +129,15 @@ class InventionStage(stage.Stage):
         self.valid = game.DevelopmentCard.INVENTION in self.katan.players[self.player_id].development_cards
         self.complete = False
 
-    def options(self) -> tuple[stage.OptionType, list]:
+    def options(self) -> tuple[OptionType, list]:
         if not self.valid:
             self.complete = True
-            return stage.OptionType.NONE, None
+            return OptionType.NONE, None
 
         if self.complete:
-            return stage.OptionType.NONE, None
+            return OptionType.NONE, None
         
-        return stage.OptionType.RESOURCE, [
+        return OptionType.RESOURCE, [
             2,
             game.ResourceCard.WOOD,
             game.ResourceCard.BRICK,
@@ -163,16 +163,16 @@ class InventionStage(stage.Stage):
             animation.ResourceCardAnimation(input[1], (start_x, start_y), (end_x, end_y), self.gameui, delay=3),
         ]
 
-    def nextStage(self) -> stage.Stage:
+    def nextStage(self) -> Stage:
         return self.last_stage
 
-class KnightStage(stage.Stage):
+class KnightStage(Stage):
     class Substage(Enum):
         ROBBER = 1,
         ROB_RESOURCE = 2,
         END = 3
 
-    def __init__(self, gameui: ui.GameUi, player_id: int, last_stage: stage.Stage):
+    def __init__(self, gameui: ui.GameUi, player_id: int, last_stage: Stage):
         self.gameui = gameui
         self.katan = gameui.katan
         self.player_id = player_id
@@ -180,10 +180,10 @@ class KnightStage(stage.Stage):
         self.valid = game.DevelopmentCard.KNIGHT in self.katan.players[self.player_id].development_cards
         self.substage = self.Substage.ROBBER
 
-    def options(self) -> tuple[stage.OptionType, list]:
+    def options(self) -> tuple[OptionType, list]:
         if not self.valid:
             self.substage = self.Substage.END
-            return stage.OptionType.NONE, None
+            return OptionType.NONE, None
 
         if self.substage == self.Substage.ROBBER:
             terrians = []
@@ -191,7 +191,7 @@ class KnightStage(stage.Stage):
                 for terrian_slot in rows:
                     if not terrian_slot.robber:
                         terrians.append(terrian_slot)
-            return stage.OptionType.TERRIAN, terrians
+            return OptionType.TERRIAN, terrians
         elif self.substage == self.Substage.ROB_RESOURCE:
             target_player_ids = []
             for slot in self.katan.getTerrianSlotNeighborSlots(self.katan.robber_location):
@@ -200,10 +200,10 @@ class KnightStage(stage.Stage):
 
             if len(target_player_ids) == 0:
                 self.substage = self.Substage.END
-                return stage.OptionType.NONE, None
-            return stage.OptionType.PLAYER, target_player_ids
+                return OptionType.NONE, None
+            return OptionType.PLAYER, target_player_ids
         else:
-            return stage.OptionType.NONE, None
+            return OptionType.NONE, None
     
     def choose(self, input: list) -> tuple[bool, list[animation.Animation]]:
         if len(input) == 0:
@@ -217,7 +217,7 @@ class KnightStage(stage.Stage):
             self.substage = self.Substage.ROB_RESOURCE
             animations = [animation.MoveRobberAnimation(previous_slot, self.gameui)]
             option_type, _ = self.options()
-            if option_type == stage.OptionType.NONE:
+            if option_type == OptionType.NONE:
                 # 没有选项骑士卡处理会提前结束
                 changed, new_player, old_player = self.katan.armyIncrease(self.player_id)
                 if changed:
@@ -247,5 +247,5 @@ class KnightStage(stage.Stage):
         else:
             return False, None
 
-    def nextStage(self) -> stage.Stage:
+    def nextStage(self) -> Stage:
         return self.last_stage

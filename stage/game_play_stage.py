@@ -1,19 +1,19 @@
 from enum import Enum
 import animation
-import dev_card_stage
+import stage.dev_card_stage as dev_card_stage
 import game
 import random
-import stage
-import ui
+from stage.stage import Stage, OptionType
+import game_ui.ui as ui
 
 # 开局第一轮房屋道路选择
-class InitialSelectSettlementRound1Stage(stage.Stage):
+class InitialSelectSettlementRound1Stage(Stage):
     class Substage(Enum):
         SETTLEMENT = 0
         ROAD = 1
         END = 2
 
-    def __init__(self, gameui: ui.GameUi, player_id: int, last_stage: stage.Stage = None):
+    def __init__(self, gameui: ui.GameUi, player_id: int, last_stage: Stage = None):
         self.gameui = gameui
         self.katan = gameui.katan
         self.player_id = player_id
@@ -21,22 +21,22 @@ class InitialSelectSettlementRound1Stage(stage.Stage):
         self.substage = self.Substage.SETTLEMENT
         self.slot = None
 
-    def options(self) -> tuple[stage.OptionType, list]:
+    def options(self) -> tuple[OptionType, list]:
         if self.substage == self.Substage.SETTLEMENT:
             available_slots = []
             for rows in self.katan.slots:
                 for slot in rows:
                     if self.katan.validForBuildSettlement(slot):
                         available_slots.append(slot)
-            return stage.OptionType.SLOT, available_slots
+            return OptionType.SLOT, available_slots
         elif self.substage == self.Substage.ROAD:
             available_road = []
             neighbors = self.katan.getNeighborSlots(self.slot)
             for slotx in neighbors:
                 available_road.append((self.slot, slotx))
-            return stage.OptionType.ROAD, available_road
+            return OptionType.ROAD, available_road
         else:
-            return stage.OptionType.NONE, None
+            return OptionType.NONE, None
 
 
     def choose(self, input: list) -> tuple[bool, list[animation.Animation]]:
@@ -67,7 +67,7 @@ class InitialSelectSettlementRound1Stage(stage.Stage):
         else:
             return True, []
 
-    def nextStage(self) -> stage.Stage:
+    def nextStage(self) -> Stage:
         if self.substage != self.Substage.END:
             raise RuntimeError("InitialSelectSettlementRound1Stage还没结束时无法进入下个阶段")
 
@@ -77,13 +77,13 @@ class InitialSelectSettlementRound1Stage(stage.Stage):
             return InitialSelectSettlementRound2Stage(self.gameui, self.player_id)
         
 #开局第二轮房屋选择
-class InitialSelectSettlementRound2Stage(stage.Stage):
+class InitialSelectSettlementRound2Stage(Stage):
     class Substage(Enum):
         SETTLEMENT = 0
         ROAD = 1
         END = 2
 
-    def __init__(self, gameui: ui.GameUi, player_id: int, last_stage: stage.Stage = None):
+    def __init__(self, gameui: ui.GameUi, player_id: int, last_stage: Stage = None):
         self.gameui = gameui
         self.katan = gameui.katan
         self.player_id = player_id
@@ -91,22 +91,22 @@ class InitialSelectSettlementRound2Stage(stage.Stage):
         self.substage = self.Substage.SETTLEMENT
         self.slot = None
 
-    def options(self) -> tuple[stage.OptionType, list]:
+    def options(self) -> tuple[OptionType, list]:
             if self.substage == self.Substage.SETTLEMENT:
                 available_slots = []
                 for rows in self.katan.slots:
                     for slot in rows:
                         if self.katan.validForBuildSettlement(slot):
                             available_slots.append(slot)
-                return stage.OptionType.SLOT, available_slots
+                return OptionType.SLOT, available_slots
             elif self.substage == self.Substage.ROAD:
                 available_road = []
                 neighbors = self.katan.getNeighborSlots(self.slot)
                 for slotx in neighbors:
                     available_road.append((self.slot, slotx))
-                return stage.OptionType.ROAD, available_road
+                return OptionType.ROAD, available_road
             else:
-                return stage.OptionType.NONE, None
+                return OptionType.NONE, None
 
     def choose(self, input: list) -> tuple[bool, list]:
         if len(input) == 0:
@@ -146,7 +146,7 @@ class InitialSelectSettlementRound2Stage(stage.Stage):
         else:
             return True, []
 
-    def nextStage(self) -> stage.Stage:
+    def nextStage(self) -> Stage:
         if (self.substage != self.Substage.END):
             raise RuntimeError("InitialSelectSettlementRound2Stage还没结束时无法进入下个阶段")
 
@@ -156,7 +156,7 @@ class InitialSelectSettlementRound2Stage(stage.Stage):
             return ProductionStage(self.gameui, self.player_id)
 
 # 正常回合的资源获取阶段
-class ProductionStage(stage.Stage):
+class ProductionStage(Stage):
     class Substage(Enum):
         DEV_CARD = 0
         ROLL_DICE = 1
@@ -165,7 +165,7 @@ class ProductionStage(stage.Stage):
         ROB_RESOURCE = 4
         END = 5
 
-    def __init__(self, gameui: ui.GameUi, player_id: int, last_stage: stage.Stage = None):
+    def __init__(self, gameui: ui.GameUi, player_id: int, last_stage: Stage = None):
         self.gameui = gameui
         self.katan = gameui.katan
         self.player_id = player_id
@@ -174,28 +174,28 @@ class ProductionStage(stage.Stage):
         self.dev_card_played = False
         self.dev_card = None
 
-    def options(self) -> tuple[stage.OptionType, list]:
+    def options(self) -> tuple[OptionType, list]:
         if self.substage == self.Substage.DEV_CARD:
             player = self.katan.players[self.player_id]
             usable_dev_card = [ dev_card for dev_card in player.development_cards if dev_card != game.DevelopmentCard.VICTORY_POINT ]
             if self.dev_card != None:
-                return stage.OptionType.NONE, None
+                return OptionType.NONE, None
             elif len(usable_dev_card) == 0:
                 self.substage = self.Substage.ROLL_DICE
                 return self.options()
             else:
-                return stage.OptionType.DEVELOPMENT_CARD_IN_HAND, usable_dev_card
+                return OptionType.DEVELOPMENT_CARD_IN_HAND, usable_dev_card
         elif self.substage == self.Substage.ROLL_DICE:
-            return stage.OptionType.DICE, None
+            return OptionType.DICE, None
         elif self.substage == self.Substage.DISCARD_RESOURCE:
-            return stage.OptionType.NONE, None
+            return OptionType.NONE, None
         elif self.substage == self.Substage.ROBBER:
             terrians = []
             for rows in self.katan.board:
                 for terrian_slot in rows:
                     if not terrian_slot.robber:
                         terrians.append(terrian_slot)
-            return stage.OptionType.TERRIAN, terrians
+            return OptionType.TERRIAN, terrians
         elif self.substage == self.Substage.ROB_RESOURCE:
             target_player_ids = []
             for slot in self.katan.getTerrianSlotNeighborSlots(self.katan.robber_location):
@@ -206,10 +206,10 @@ class ProductionStage(stage.Stage):
 
             if len(target_player_ids) == 0:
                 self.substage = self.Substage.END
-                return stage.OptionType.NONE, None
-            return stage.OptionType.PLAYER, target_player_ids
+                return OptionType.NONE, None
+            return OptionType.PLAYER, target_player_ids
         elif self.substage == self.Substage.END:
-            return stage.OptionType.NONE, None
+            return OptionType.NONE, None
         else:
             raise RuntimeError("ProductionStage不应该出现这种情况")
 
@@ -285,7 +285,7 @@ class ProductionStage(stage.Stage):
         else:
             return True, []
 
-    def nextStage(self) -> stage.Stage:
+    def nextStage(self) -> Stage:
         if self.substage == self.Substage.DEV_CARD:
             self.substage = self.Substage.ROLL_DICE
             self.dev_card_played = True
@@ -311,8 +311,8 @@ class ProductionStage(stage.Stage):
         else:
             raise RuntimeError("InitialSelectSettlementRound1Stage还没结束时无法进入下个阶段")
         
-class DiscardResourceStage(stage.Stage):
-    def __init__(self, gameui: ui.GameUi, player_id: int, end_player_id: int, last_stage: stage.Stage):
+class DiscardResourceStage(Stage):
+    def __init__(self, gameui: ui.GameUi, player_id: int, end_player_id: int, last_stage: Stage):
         self.gameui = gameui
         self.player = gameui.katan.players[player_id]
         self.player_id = player_id
@@ -323,11 +323,11 @@ class DiscardResourceStage(stage.Stage):
         if len(resource_cards) > 7:
             self.discard_resource_num = len(resource_cards) // 2
 
-    def options(self) -> tuple[stage.OptionType, list]:
+    def options(self) -> tuple[OptionType, list]:
         if self.discard_resource_num > 0:
-            return stage.OptionType.RESOURCE_CARD_IN_HAND, self.player.resource_cards
+            return OptionType.RESOURCE_CARD_IN_HAND, self.player.resource_cards
         else:
-            return stage.OptionType.NONE, None
+            return OptionType.NONE, None
 
     def choose(self, input: list) -> tuple[bool, list]:
         if self.discard_resource_num > 0:
@@ -350,7 +350,7 @@ class DiscardResourceStage(stage.Stage):
         else:
             return True, []
 
-    def nextStage(self) -> stage.Stage:
+    def nextStage(self) -> Stage:
         if (self.discard_resource_num > 0):
             raise RuntimeError("DiscardResourceStage没弃完卡时无法进入下一个阶段")
     
@@ -363,7 +363,7 @@ class DiscardResourceStage(stage.Stage):
             else:
                 return DiscardResourceStage(self.gameui, 0, self.end_player_id, self.last_stage)
 
-class MainStage(stage.Stage):
+class MainStage(Stage):
     class Substage(Enum):
         WAITING = 0
         BUILD_DEV_CARD = 1
@@ -377,7 +377,7 @@ class MainStage(stage.Stage):
         USE_DEV_CARD = 9
         END = 10
 
-    def __init__(self, gameui: ui.GameUi, player_id: int, dev_card_played: bool = False, last_stage: stage.Stage = None):
+    def __init__(self, gameui: ui.GameUi, player_id: int, dev_card_played: bool = False, last_stage: Stage = None):
         self.gameui = gameui
         self.katan = gameui.katan
         self.player = gameui.katan.players[player_id]
@@ -395,7 +395,7 @@ class MainStage(stage.Stage):
         self.trade_in_resources = None
         self.num_resources = 0
 
-    def options(self) -> tuple[stage.OptionType, list]:
+    def options(self) -> tuple[OptionType, list]:
         if self.substage == self.Substage.WAITING:
             options = []
             resource_count = self._resource_list_to_count(self.player.resource_cards)
@@ -426,7 +426,7 @@ class MainStage(stage.Stage):
             if len(self._getUsableDevCards()) > 0 and not self.dev_card_played:
                 options.append(self.Substage.USE_DEV_CARD)
             options.append(self.Substage.END)
-            return stage.OptionType.MAIN_STEP, options
+            return OptionType.MAIN_STEP, options
         elif self.substage == self.Substage.BUILD_DEV_CARD:
             # 这个substage应该在WAITING stage的choose阶段直接处理
             # 而不应该进入这个substage
@@ -438,47 +438,47 @@ class MainStage(stage.Stage):
                 self.substage = self.Substage.WAITING
                 return self.options()
             else:
-                return stage.OptionType.ROAD, roads
+                return OptionType.ROAD, roads
         elif self.substage == self.Substage.BUILD_SETTLEMENT:
             settlements = self.getBuilableSettlements()
             if len(settlements) == 0:
                 self.substage = self.Substage.WAITING
                 return self.options()
             else:
-                return stage.OptionType.SLOT, settlements
+                return OptionType.SLOT, settlements
         elif self.substage == self.Substage.BUILD_CITY:
             cities = self.katan.getSettlements(self.player_id)
             if (len(cities) == 0):
                 self.substage = self.Substage.WAITING
                 return self.options()
             else:
-                return stage.OptionType.SLOT, cities
+                return OptionType.SLOT, cities
         elif self.substage == self.Substage.TRADE_WITH_BANK:
-            return stage.OptionType.RESOURCE_CARD_IN_HAND, self.player.resource_cards
+            return OptionType.RESOURCE_CARD_IN_HAND, self.player.resource_cards
         elif self.substage == self.Substage.TRADE_WITH_BANK_2:
             available_resources = [k for k, v in self.trade_out_resources.items() if v == 0]
             available_resources.insert(0, self.num_resources)
-            return stage.OptionType.RESOURCE, available_resources
+            return OptionType.RESOURCE, available_resources
         elif self.substage == self.Substage.TRADE_WITH_PLAYER:
-            return stage.OptionType.RESOURCE_CARD_IN_HAND, self.player.resource_cards
+            return OptionType.RESOURCE_CARD_IN_HAND, self.player.resource_cards
         elif self.substage == self.Substage.TRADE_WITH_PLAYER_2:
             if self.trade_in_resources == None:
                 available_resources = [k for k, v in self.trade_out_resources.items() if v == 0]
                 available_resources.insert(0, None)
-                return stage.OptionType.RESOURCE, available_resources
+                return OptionType.RESOURCE, available_resources
             else:
-                return stage.OptionType.NONE, None
+                return OptionType.NONE, None
         elif self.substage == self.Substage.USE_DEV_CARD:
             usable_dev_card = self._getUsableDevCards()
             if len(usable_dev_card) == 0:
                 self.substage = self.Substage.WAITING
                 return self.options()
             elif self.dev_card != None:
-                return stage.OptionType.NONE, None
+                return OptionType.NONE, None
             else:
-                return stage.OptionType.DEVELOPMENT_CARD_IN_HAND, usable_dev_card
+                return OptionType.DEVELOPMENT_CARD_IN_HAND, usable_dev_card
         elif self.substage == self.Substage.END:
-            return stage.OptionType.NONE, None
+            return OptionType.NONE, None
         else:
             raise RuntimeError(f"{self.substage.name}没有options")
 
@@ -632,7 +632,7 @@ class MainStage(stage.Stage):
         else:
             pass
 
-    def nextStage(self) -> stage.Stage:
+    def nextStage(self) -> Stage:
         if self.substage == self.Substage.USE_DEV_CARD:
             self.substage = self.Substage.WAITING
             self.dev_card_played = True
@@ -712,7 +712,7 @@ class MainStage(stage.Stage):
         # 展开成列表
         return [card for card, count in playable.items() for _ in range(count)]
 
-class PlayerTradeStage(stage.Stage):
+class PlayerTradeStage(Stage):
     class Substage(Enum):
         ACCEPT = 0
         COUNTER_OFFER = 1
@@ -722,7 +722,7 @@ class PlayerTradeStage(stage.Stage):
 
     def __init__(self, gameui: ui.GameUi, offer_player_id: int, player_id: int, 
                  trade_out_resources: dict[game.ResourceCard, int], trade_in_resources: dict[game.ResourceCard, int],
-                 trade_record: dict[int, tuple[list[game.ResourceCard], list[game.ResourceCard]]], last_stage: stage.Stage):
+                 trade_record: dict[int, tuple[list[game.ResourceCard], list[game.ResourceCard]]], last_stage: Stage):
         self.gameui = gameui
         self.katan = gameui.katan
         self.offer_player_id = offer_player_id
@@ -742,19 +742,19 @@ class PlayerTradeStage(stage.Stage):
         # 所有trade的记录(相对于发起者)
         self.trade_records = trade_record
 
-    def options(self) -> tuple[stage.OptionType, list]:
+    def options(self) -> tuple[OptionType, list]:
         if self.substage == self.Substage.ACCEPT:
-            return stage.OptionType.TRADE_OFFER, [self.trade_out_resources, self.trade_in_resources]
+            return OptionType.TRADE_OFFER, [self.trade_out_resources, self.trade_in_resources]
         elif self.substage == self.Substage.COUNTER_OFFER:
-            return stage.OptionType.RESOURCE_CARD_IN_HAND, self.player.resource_cards
+            return OptionType.RESOURCE_CARD_IN_HAND, self.player.resource_cards
         elif self.substage == self.Substage.COUNTER_OFFER2:
             available_resources = [k for k, v in self.counter_trade_out_resources.items() if v == 0]
             available_resources.insert(0, None)
-            return stage.OptionType.RESOURCE, available_resources
+            return OptionType.RESOURCE, available_resources
         elif self.substage == self.Substage.ACCEPT2:
-            return stage.OptionType.NONE, None
+            return OptionType.NONE, None
         else:
-            return stage.OptionType.NONE, None
+            return OptionType.NONE, None
             
     def choose(self, input: list) -> tuple[bool, list]:
         if self.substage == self.Substage.ACCEPT:
@@ -817,7 +817,7 @@ class PlayerTradeStage(stage.Stage):
             self.substage = self.Substage.TRADE_END
             return True, []
 
-    def nextStage(self) -> stage.Stage:
+    def nextStage(self) -> Stage:
         if self.substage == self.Substage.ACCEPT2:
             # trade_in_resource和trade_out_resource调换位置，因为对于交易对象trade_in和trade_out是反过来的
             if self.counter_trade_out_resources == None:
@@ -862,7 +862,7 @@ class PlayerTradeStage(stage.Stage):
             
         return resource_count
 
-class PlayerTradeAcceptStage(stage.Stage):
+class PlayerTradeAcceptStage(Stage):
     class Substage(Enum):
         SELECT = 0
         ACCEPT = 1
@@ -870,7 +870,7 @@ class PlayerTradeAcceptStage(stage.Stage):
 
     def __init__(self, gameui: ui.GameUi, player_id: int, 
                  trade_record:dict[int, tuple[dict[game.ResourceCard, int], dict[game.ResourceCard, int]]],
-                 last_stage: stage.Stage):
+                 last_stage: Stage):
         self.gameui = gameui
         self.katan = gameui.katan
         self.player_id = player_id
@@ -881,19 +881,19 @@ class PlayerTradeAcceptStage(stage.Stage):
 
         self.selected_player_id = None
 
-    def options(self) -> tuple[stage.OptionType, list]:
+    def options(self) -> tuple[OptionType, list]:
         if self.substage == self.Substage.SELECT:
             player_ids = list(self.trade_record.keys())
             if len(player_ids) > 0:
-                return stage.OptionType.PLAYER, player_ids
+                return OptionType.PLAYER, player_ids
             else:
                 # 没有更多交易者，交易结束
                 self.substage = self.Substage.END
                 return self.options()
         elif self.substage == self.Substage.ACCEPT:
-            return stage.OptionType.TRADE_OFFER, [self.trade_record[self.selected_player_id][0], self.trade_record[self.selected_player_id][1]]
+            return OptionType.TRADE_OFFER, [self.trade_record[self.selected_player_id][0], self.trade_record[self.selected_player_id][1]]
         else:
-            return stage.OptionType.NONE, None
+            return OptionType.NONE, None
         
 
     def choose(self, input: list) -> tuple[bool, list]:
@@ -947,7 +947,7 @@ class PlayerTradeAcceptStage(stage.Stage):
         else:
             return False, None
 
-    def nextStage(self) -> stage.Stage:
+    def nextStage(self) -> Stage:
         if self.substage != self.Substage.END:
             return self
 

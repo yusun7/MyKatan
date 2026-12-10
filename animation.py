@@ -2,7 +2,7 @@ import game
 import math
 import pygame
 import random
-import ui
+import game_ui.ui as ui
 
 def calculateFallPosition(p1: tuple[float, float], p2: tuple[float, float], frame: int, duration: int) -> tuple[float, float]:
     t = frame / duration

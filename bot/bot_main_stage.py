@@ -2,8 +2,8 @@ from bot.bot_state import BotState, PlanDevCardAction, PlayerTradeAcceptAction
 from bot.bot_analyze import PlanMove, Buildable, getPlans, getRawPlans, calculateFinalScore, getInsufficientRequiredResource, getTurnsToGetResources, getWinRate
 import bot.bot_road_analyze as bot_road_analyze
 import game
-from game_play_stage import MainStage, PlayerTradeStage
-import stage
+from stage.game_play_stage import MainStage, PlayerTradeStage
+from stage.stage import Stage, OptionType
 
 # ==========================================
 # 辅助工具
@@ -679,7 +679,7 @@ def nextMovement(states: list[BotState], my_player_id: int,
             if trade_in_count == 0:
                 continue
 
-            # 找trade_in的元素
+            # 找trade_in的卡
             remain = trade_in_count
             for res, _ in resource_scores:
                 trade_count = min(remain, insufficient_resource_map[res])
@@ -745,18 +745,18 @@ def buildRoad(states: list[BotState], my_player_id: int, options: list[tuple[gam
 # ==========================================
 # 决策入口
 # ==========================================
-def handleMain(states: list[BotState], my_player_id: int, option_type: stage.OptionType, options: list, current_stage: stage.Stage) -> tuple[bool, list]:
-    if option_type == stage.OptionType.MAIN_STEP:
+def handleMain(states: list[BotState], my_player_id: int, option_type: OptionType, options: list, current_stage: Stage) -> tuple[bool, list]:
+    if option_type == OptionType.MAIN_STEP:
         next_move = nextMovement(states, my_player_id, options, current_stage)
         success, animations = current_stage.choose([next_move])
         if success:
             return True, animations
         else:
             raise RuntimeError(f"handleMain:MAIN_STEP决策失败 next_move={next_move}, options={options}")
-    elif option_type == stage.OptionType.ROAD:
+    elif option_type == OptionType.ROAD:
         animations = buildRoad(states, my_player_id, options, current_stage)
         return True, animations
-    elif option_type == stage.OptionType.SLOT:
+    elif option_type == OptionType.SLOT:
         slot = states[my_player_id].planned_move.build_location
         if slot is not None and slot in options:
             success, animations = current_stage.choose([slot])
@@ -765,14 +765,14 @@ def handleMain(states: list[BotState], my_player_id: int, option_type: stage.Opt
                 return True, animations
 
         raise RuntimeError(f"handleMain: SLOT决策失败 slot={slot}, options={options}")
-    elif option_type == stage.OptionType.RESOURCE_CARD_IN_HAND:
+    elif option_type == OptionType.RESOURCE_CARD_IN_HAND:
         trade_out = states[my_player_id].trade_resources[0]
         success, animations = current_stage.choose(trade_out)
         if success:
             return True, animations
         else:
             raise RuntimeError(f"handleMain: RESOURCE_CARD_IN_HAND决策失败 trade_out={trade_out}, options={options}")
-    elif option_type == stage.OptionType.RESOURCE:
+    elif option_type == OptionType.RESOURCE:
         trade_in = states[my_player_id].trade_resources[1]
         success, animations = current_stage.choose(trade_in)
         if success:
@@ -781,7 +781,7 @@ def handleMain(states: list[BotState], my_player_id: int, option_type: stage.Opt
             return True, animations
         else:
             raise RuntimeError(f"handleMain: RESOURCE决策失败 trade_in={trade_in}, options={options}")
-    elif option_type == stage.OptionType.DEVELOPMENT_CARD_IN_HAND:
+    elif option_type == OptionType.DEVELOPMENT_CARD_IN_HAND:
         dev_card = states[my_player_id].planned_action.dev_card
         success, animations = current_stage.choose([dev_card])
         if success:
@@ -791,8 +791,8 @@ def handleMain(states: list[BotState], my_player_id: int, option_type: stage.Opt
     else:
         raise RuntimeError(f"未知handleMain的option_type: {option_type}")
 
-def handlePlayerTrade(states: list[BotState], my_player_id: int, offer_player_id: int, option_type: stage.OptionType, options: list, current_stage: stage.Stage) -> tuple[bool, list]:
-    if option_type == stage.OptionType.TRADE_OFFER:
+def handlePlayerTrade(states: list[BotState], my_player_id: int, offer_player_id: int, option_type: OptionType, options: list, current_stage: Stage) -> tuple[bool, list]:
+    if option_type == OptionType.TRADE_OFFER:
         states[my_player_id].trade_resources = None
         accept = False
         if playerCounterTradePlan(states, my_player_id, offer_player_id, options[0], options[1]):
@@ -806,14 +806,14 @@ def handlePlayerTrade(states: list[BotState], my_player_id: int, offer_player_id
             return True, animations
         else:
             raise RuntimeError(f"handlePlanerTrade:TRADE_OFFER决策失败 accept={accept} options={options}")
-    elif option_type == stage.OptionType.RESOURCE_CARD_IN_HAND:
+    elif option_type == OptionType.RESOURCE_CARD_IN_HAND:
         trade_out = states[my_player_id].trade_resources[0]
         success, animations = current_stage.choose(trade_out)
         if success:
             return True, animations
         else:
             raise RuntimeError(f"handlerPlanerTrade:RESOURCE_CARD_IN_HAND决策失败 trade_out={trade_out} options={options}")
-    elif option_type == stage.OptionType.RESOURCE:
+    elif option_type == OptionType.RESOURCE:
         trade_in = states[my_player_id].trade_resources[1]
         success, animations = current_stage.choose(trade_in)
         if success:
@@ -823,9 +823,9 @@ def handlePlayerTrade(states: list[BotState], my_player_id: int, offer_player_id
     else:
         raise RuntimeError(f"未知handlePlayerTrade的option_type: {option_type}")
 
-def handlePlayerTradeAccept(states: list[BotState], my_player_id: int, option_type: stage.OptionType, options: list, current_stage: stage.Stage) -> tuple[bool, list]:
+def handlePlayerTradeAccept(states: list[BotState], my_player_id: int, option_type: OptionType, options: list, current_stage: Stage) -> tuple[bool, list]:
     state = states[my_player_id]
-    if option_type == stage.OptionType.PLAYER:
+    if option_type == OptionType.PLAYER:
         if not isinstance(state.planned_action, PlayerTradeAcceptAction):
             state.planned_action = PlayerTradeAcceptAction()
 
@@ -853,7 +853,7 @@ def handlePlayerTradeAccept(states: list[BotState], my_player_id: int, option_ty
         raise RuntimeError(f"handlePlayerTradeAccept:PLAYER决策失败 player_id= options={options}")
 
 
-    elif option_type == stage.OptionType.TRADE_OFFER:
+    elif option_type == OptionType.TRADE_OFFER:
         if state.planned_action.decided:
             success, animations = current_stage.choose([True])
             if success:

@@ -1,8 +1,8 @@
 import game
 import pygame
 import random
-import stage
-import ui
+from stage.stage import Stage
+import game_ui.ui as ui
 
 LEFT_BUTTON = 1
 RIGHT_BUTTON = 3
@@ -19,7 +19,7 @@ class PlayerUi:
         raise NotImplementedError("子类必须实现mouseDownEvent")
 
 class SelectSlotButtons(PlayerUi):
-    def __init__(self, player_id: int, game_ui: ui.GameUi, slots: list[game.Slot], stage: stage.Stage):
+    def __init__(self, player_id: int, game_ui: ui.GameUi, slots: list[game.Slot], stage: Stage):
         self.player = game_ui.katan.players[player_id]
         self.gameui = game_ui
         self.slots = slots
@@ -70,7 +70,7 @@ class SelectSlotButtons(PlayerUi):
         return False, None
 
 class SelectTerrianButtons(PlayerUi):
-    def __init__(self, player_id: int, game_ui: ui.GameUi, terrian_slots: list[game.TerrianSlot], stage: stage.Stage):
+    def __init__(self, player_id: int, game_ui: ui.GameUi, terrian_slots: list[game.TerrianSlot], stage: Stage):
         self.player = game_ui.katan.players[player_id]
         self.gameui = game_ui
         self.terrian_slots = terrian_slots
@@ -124,7 +124,7 @@ class SelectTerrianButtons(PlayerUi):
         return False, None
 
 class SelectRoadButtons(PlayerUi):
-    def __init__(self, player_id: int, game_ui: ui.GameUi, roads: list[game.Road], stage: stage.Stage):
+    def __init__(self, player_id: int, game_ui: ui.GameUi, roads: list[game.Road], stage: Stage):
         self.player = game_ui.katan.players[player_id]
         self.gameui = game_ui
         self.roads = roads
@@ -180,7 +180,7 @@ class SelectRoadButtons(PlayerUi):
         return False, None
 
 class RollDiceButton(PlayerUi):
-    def __init__(self, player_id: int, game_ui: ui.GameUi, stage: stage.Stage):
+    def __init__(self, player_id: int, game_ui: ui.GameUi, stage: Stage):
             self.player = game_ui.katan.players[player_id]
             self.gameui = game_ui
             self.stage = stage
@@ -214,7 +214,7 @@ class RollDiceButton(PlayerUi):
         return False, None
 
 class SelectPlayerButton(PlayerUi):
-    def __init__(self, player_id: int, game_ui: ui.GameUi, target_player_ids: list[int], stage: stage.Stage):
+    def __init__(self, player_id: int, game_ui: ui.GameUi, target_player_ids: list[int], stage: Stage):
             self.target_player_ids = target_player_ids
             self.player_id = player_id
             self.player = game_ui.katan.players[player_id]
@@ -259,7 +259,7 @@ class SelectPlayerButton(PlayerUi):
 
 class SelectResourceCard(PlayerUi):
     def __init__(self, player_id: int, available_resources: list[game.ResourceCard],
-                 gameui: ui.GameUi, stage: stage.Stage, max_total: int = None):
+                 gameui: ui.GameUi, stage: Stage, max_total: int = None):
         self.player_id = player_id
         self.player = gameui.katan.players[player_id]
         self.gameui = gameui

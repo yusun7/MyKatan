@@ -1,8 +1,8 @@
 import game
-import player_ui
+import game_ui.player_ui as player_ui
 import pygame
-import stage
-import ui
+from stage.stage import Stage
+import game_ui.ui as ui
 
 LEFT_BUTTON = 1
 RIGHT_BUTTON = 3
@@ -376,13 +376,13 @@ class SelectPlayerResourceCards(player_ui.PlayerUi):
 
         return False
 
-    def selectResourceCard(self, num_card: int, tip_text: str, stage: stage.Stage):
+    def selectResourceCard(self, num_card: int, tip_text: str, stage: Stage):
         self.is_bank_trade = False
         self.num_card = num_card
         self.stage = stage
         self.tip_text = tip_text
 
-    def selectBankTradeResourceCard(self, tip_text: str, stage: stage.Stage):
+    def selectBankTradeResourceCard(self, tip_text: str, stage: Stage):
         self.is_bank_trade = True
         self.num_card = 0
         self.stage = stage
@@ -649,7 +649,7 @@ class SelectPlayerDevCards(player_ui.PlayerUi):
                 return True
         return False
 
-    def selectDevCard(self, tip_text: str, stage: stage.Stage):
+    def selectDevCard(self, tip_text: str, stage: Stage):
         self.stage = stage
         self.tip_text = tip_text
         if not self.active:

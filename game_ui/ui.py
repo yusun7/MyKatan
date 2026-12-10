@@ -47,7 +47,7 @@ class GameUi:
         self.dev_card_rect = None
 
     def initScoreBoards(self) -> list:
-        import score_board_ui
+        import game_ui.score_board_ui as score_board_ui
         pannelPositions = [pygame.Rect(5, 5, 200, 150),
                       pygame.Rect(self.screen_width - 205, 5, 200, 150),
                       pygame.Rect(self.screen_width - 205, self.screen_height - 155, 200, 150),

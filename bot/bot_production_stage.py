@@ -2,7 +2,7 @@ from bot.bot_state import BotState, PlanDevCardAction
 from bot.bot_analyze import PlanMove, Buildable, getPlans, getInsufficientRequiredResource, calculateScoreWithNewRobber, getWinRate
 import game
 import random
-import stage
+from stage.stage import Stage, OptionType
 
 # ==========================================
 # 辅助工具
@@ -138,10 +138,10 @@ def selectRobPlayer(states: list[BotState], my_player_id: int, valid_rob_players
 # ==========================================
 # 决策入口
 # ==========================================
-def handleProduction(states: list[BotState], my_player_id: int, option_type: stage.OptionType, options: list, current_stage: stage.Stage) -> tuple[bool, list]:
-    if option_type == stage.OptionType.DICE:
+def handleProduction(states: list[BotState], my_player_id: int, option_type: OptionType, options: list, current_stage: Stage) -> tuple[bool, list]:
+    if option_type == OptionType.DICE:
         return current_stage.choose([])
-    elif option_type == stage.OptionType.DEVELOPMENT_CARD_IN_HAND:
+    elif option_type == OptionType.DEVELOPMENT_CARD_IN_HAND:
         # 判断是否需要打出发展卡
         dev_card = selectDevCardToplay(states, my_player_id, options)
         if dev_card == None:
@@ -149,18 +149,18 @@ def handleProduction(states: list[BotState], my_player_id: int, option_type: sta
         else:
             states[my_player_id].planned_action = PlanDevCardAction(dev_card)
             return current_stage.choose([dev_card])
-    elif option_type == stage.OptionType.TERRIAN:
+    elif option_type == OptionType.TERRIAN:
         # 选择盗贼的新位置
         return current_stage.choose([selectNewRobberLocation(states, my_player_id, options)])
-    elif option_type == stage.OptionType.PLAYER:
+    elif option_type == OptionType.PLAYER:
         # 选择玩家抽取手牌
         return current_stage.choose([selectRobPlayer(states, my_player_id, options)])
     else:
         raise RuntimeError(f"ProductionStage里bot未知的option_type {option_type}")
 
-def handleDiscardResource(states: list[BotState], my_player_id: int, option_type: stage.OptionType, options: list, current_stage: stage.Stage) -> tuple[bool, list]:
+def handleDiscardResource(states: list[BotState], my_player_id: int, option_type: OptionType, options: list, current_stage: Stage) -> tuple[bool, list]:
     """根据当前手牌和建造目标选择要丢弃的手牌"""
-    if option_type != stage.OptionType.RESOURCE_CARD_IN_HAND:
+    if option_type != OptionType.RESOURCE_CARD_IN_HAND:
         raise RuntimeError(f"DiscardResourceStage里bot未知的option_type {option_type}")
 
     state = states[my_player_id]

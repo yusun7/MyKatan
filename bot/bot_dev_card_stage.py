@@ -1,7 +1,7 @@
 from bot.bot_state import BotState
 from bot.bot_analyze import getPlans, calculateScoreWithNewRobber, getWinRate
 import game
-import stage
+from stage.stage import Stage, OptionType
 import random
 
 # ==========================================
@@ -84,7 +84,7 @@ def selectRobberPlayer(states: list[BotState], my_player_id: int, valid_players:
 # ==========================================
 # 决策入口
 # ==========================================
-def handleMonopoly(states: list[BotState], my_player_id: int, option_type: stage.OptionType, options: list, current_stage: stage.Stage) -> tuple[bool, list]:
+def handleMonopoly(states: list[BotState], my_player_id: int, option_type: OptionType, options: list, current_stage: Stage) -> tuple[bool, list]:
     state = states[my_player_id]
     if state.planned_action is None or state.planned_action.dev_card != game.DevelopmentCard.MONOPOLY:
         raise RuntimeError("在未打出Monopoly时进入MonopolyStage")
@@ -97,7 +97,7 @@ def handleMonopoly(states: list[BotState], my_player_id: int, option_type: stage
     else:
         raise RuntimeError(f"handleMonopolyStage: RESOURCE决策失败 resources={resources} options={options}")
 
-def handleRoadBuilding(states: list[BotState], my_player_id: int, option_type: stage.OptionType, options: list, current_stage: stage.Stage) -> tuple[bool, list]:
+def handleRoadBuilding(states: list[BotState], my_player_id: int, option_type: OptionType, options: list, current_stage: Stage) -> tuple[bool, list]:
     state = states[my_player_id]
     if state.planned_action is None or state.planned_action.dev_card != game.DevelopmentCard.ROAD_BUILDING:
         raise RuntimeError("在未打出RoadBuilding时进入RoadBuildingStage")
@@ -115,7 +115,7 @@ def handleRoadBuilding(states: list[BotState], my_player_id: int, option_type: s
     else:
         raise RuntimeError(f"handleRoadBuilding: ROAD决策失败 road={road} options={options}")
 
-def handleInvention(states: list[BotState], my_player_id: int, option_type: stage.OptionType, options: list, current_stage: stage.Stage) -> tuple[bool, list]:
+def handleInvention(states: list[BotState], my_player_id: int, option_type: OptionType, options: list, current_stage: Stage) -> tuple[bool, list]:
     state = states[my_player_id]
     if state.planned_action is None or state.planned_action.dev_card != game.DevelopmentCard.INVENTION:
         raise RuntimeError("在未打出Invention时进入InventionStage")
@@ -130,19 +130,19 @@ def handleInvention(states: list[BotState], my_player_id: int, option_type: stag
     else:
         raise RuntimeError(f"handleInvention: RESOURCE决策失败 resources={resources} options={options}")
 
-def handleKnight(states: list[BotState], my_player_id: int, option_type: stage.OptionType, options: list, current_stage: stage.Stage) -> tuple[bool, list]:
+def handleKnight(states: list[BotState], my_player_id: int, option_type: OptionType, options: list, current_stage: Stage) -> tuple[bool, list]:
     state = states[my_player_id]
     if state.planned_action is None or state.planned_action.dev_card != game.DevelopmentCard.KNIGHT:
         raise RuntimeError("在未打出Knight时进入KnightStage")
 
-    if option_type == stage.OptionType.TERRIAN:
+    if option_type == OptionType.TERRIAN:
         terrian_slot = selectRobberTerrian(states, my_player_id, options)
         success, animations = current_stage.choose([terrian_slot])
         if success:
             return True, animations
         else:
             raise RuntimeError(f"handleKnight: TERRIAN决策失败 terrian_slot={terrian_slot} options={options}")
-    elif option_type == stage.OptionType.PLAYER:
+    elif option_type == OptionType.PLAYER:
         player_id = selectRobberPlayer(states, my_player_id, options)
         success, animations = current_stage.choose([player_id])
         if success:

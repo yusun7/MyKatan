@@ -1,24 +1,24 @@
 import bot.bot_decision
 import game
-import game_play_stage
-import main_stage_player_ui
-import player_ui
-import stage
-import ui
+import stage.game_play_stage as game_play_stage
+import game_ui.main_stage_player_ui as main_stage_player_ui
+import game_ui.player_ui as player_ui
+import game_ui.ui as ui
+from stage.stage import Stage, OptionType
 
 class PlayerDecision:
     def __init__(self, game_ui: ui.GameUi):
         self.gameui = game_ui
         self.katan = game_ui.katan
-        self.option_type = stage.OptionType.NONE
+        self.option_type = OptionType.NONE
         self.options = None
         self.option_ui = None
         self.current_stage = None
         self.player = None
         self.bot_decisions = [ bot.bot_decision.BotDecision(self.katan, i) for i in range(self.katan.num_player) ]
 
-    def setOptions(self, option_type: stage.OptionType, options: list, current_stage: stage.Stage):
-        if option_type == stage.OptionType.NONE:
+    def setOptions(self, option_type: OptionType, options: list, current_stage: Stage):
+        if option_type == OptionType.NONE:
             self.clearOptions()
             return
 
@@ -30,7 +30,7 @@ class PlayerDecision:
             self._setLocalPlayerUi()
 
     def clearOptions(self):
-        self.option_type = stage.OptionType.NONE
+        self.option_type = OptionType.NONE
         self.options = None
         self.option_ui = None
         self.current_stage = None
@@ -55,15 +55,15 @@ class PlayerDecision:
             return False, None
 
     def _setLocalPlayerUi(self):
-        if self.option_type == stage.OptionType.SLOT:
+        if self.option_type == OptionType.SLOT:
             self.option_ui = player_ui.SelectSlotButtons(self.current_stage.player_id, self.gameui, self.options, self.current_stage)
-        elif self.option_type == stage.OptionType.ROAD:
+        elif self.option_type == OptionType.ROAD:
             self.option_ui = player_ui.SelectRoadButtons(self.current_stage.player_id, self.gameui, self.options, self.current_stage)
-        elif self.option_type == stage.OptionType.DICE:
+        elif self.option_type == OptionType.DICE:
             self.option_ui = player_ui.RollDiceButton(self.current_stage.player_id, self.gameui, self.current_stage)
-        elif self.option_type == stage.OptionType.TERRIAN:
+        elif self.option_type == OptionType.TERRIAN:
             self.option_ui = player_ui.SelectTerrianButtons(self.current_stage.player_id, self.gameui, self.options, self.current_stage)
-        elif self.option_type == stage.OptionType.RESOURCE_CARD_IN_HAND:
+        elif self.option_type == OptionType.RESOURCE_CARD_IN_HAND:
             if isinstance(self.current_stage, game_play_stage.DiscardResourceStage):
                 player_id = self.current_stage.player_id
                 discard_cards_num = len(self.katan.players[player_id].resource_cards) // 2
@@ -87,19 +87,19 @@ class PlayerDecision:
                 self.gameui.score_boards[player_id].resource_card_pannel.selectResourceCard(None, "Choose resources trade with player", self.current_stage)
                 self.gameui.score_boards[player_id].activateResourcePannel()
                 self.option_ui = self.gameui.score_boards[player_id].resource_card_pannel
-        elif self.option_type == stage.OptionType.PLAYER:
+        elif self.option_type == OptionType.PLAYER:
             self.option_ui = player_ui.SelectPlayerButton(self.current_stage.player_id, self.gameui, self.options, self.current_stage)
-        elif self.option_type == stage.OptionType.MAIN_STEP:
+        elif self.option_type == OptionType.MAIN_STEP:
             self.gameui.score_boards[self.current_stage.player_id].activateDevCardPannel(False)
             self.option_ui = main_stage_player_ui.MainStageUi(self.current_stage.player_id, self.gameui, self.options, self.current_stage)
-        elif self.option_type == stage.OptionType.DEVELOPMENT_CARD_IN_HAND:
+        elif self.option_type == OptionType.DEVELOPMENT_CARD_IN_HAND:
             player_id = self.current_stage.player_id
             self.gameui.score_boards[player_id].dev_card_pannel.selectDevCard("Select a development card to play", self.current_stage)
             self.gameui.score_boards[player_id].activateDevCardPannel()
             self.option_ui = self.gameui.score_boards[player_id].dev_card_pannel
-        elif self.option_type == stage.OptionType.RESOURCE:
+        elif self.option_type == OptionType.RESOURCE:
             self.option_ui = player_ui.SelectResourceCard(self.current_stage.player_id, self.options[1:], self.gameui, self.current_stage, max_total=self.options[0])
-        elif self.option_type == stage.OptionType.TRADE_OFFER:
+        elif self.option_type == OptionType.TRADE_OFFER:
             if isinstance(self.current_stage, game_play_stage.PlayerTradeStage):
                 self.option_ui = main_stage_player_ui.TradeOfferUi(self.current_stage.offer_player_id, self.current_stage.player_id, self.gameui, self.options, self.current_stage)
             elif isinstance(self.current_stage, game_play_stage.PlayerTradeAcceptStage):

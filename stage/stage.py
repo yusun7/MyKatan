@@ -1,7 +1,7 @@
 from enum import Enum
 from typing import Self
 import animation
-import ui
+import game_ui.ui as ui
 
 class OptionType(Enum):
     NONE = 0

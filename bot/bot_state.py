@@ -1,4 +1,3 @@
-from enum import Enum
 import game
 
 # 地块数字对应的几率分数，分数越高数字被投到的几率越高

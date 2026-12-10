@@ -1,7 +1,6 @@
 import random
-from collections import deque
 import game
-import stage
+from stage.stage import Stage, OptionType
 from bot.bot_state import BotState, number_to_score_map
 from bot.bot_analyze import calculateScoreWithSlot, roadCompete, settlementCompete, getBuildableSlotsAtDistance
 
@@ -26,7 +25,7 @@ def calculateJointScore(state: BotState, slot_a: game.Slot, slot_b: game.Slot) -
         
     return state.getScore()
 
-def chooseInitialRoad(states: list[BotState], my_player_id: int, options: list, current_stage: stage.Stage) -> tuple[bool, list]:
+def chooseInitialRoad(states: list[BotState], my_player_id: int, options: list, current_stage: Stage) -> tuple[bool, list]:
     state = states[my_player_id]
 
     # 通过寻找options中所有road的公共端点，来确定刚刚建好的那个slot
@@ -84,9 +83,9 @@ def chooseInitialRoad(states: list[BotState], my_player_id: int, options: list, 
 # ==========================================
 
 def handleInitialSettlementRound1(states: list[BotState], my_player_id: int,
-                                  option_type: stage.OptionType, options: list, current_stage: stage.Stage) -> tuple[bool, list]:
+                                  option_type: OptionType, options: list, current_stage: Stage) -> tuple[bool, list]:
     state = states[my_player_id]
-    if option_type == stage.OptionType.SLOT:
+    if option_type == OptionType.SLOT:
         is_last_player = (state.player_id == state.katan.num_player - 1)
 
         if is_last_player and len(options) > 1:
@@ -122,15 +121,15 @@ def handleInitialSettlementRound1(states: list[BotState], my_player_id: int,
             print(f"|||Player {state.player_id} Round 1 Select {chosen_slot}")
             return current_stage.choose([chosen_slot])
 
-    elif option_type == stage.OptionType.ROAD:
+    elif option_type == OptionType.ROAD:
         return chooseInitialRoad(states, my_player_id, options, current_stage)
     else:
         raise RuntimeError(f"InitialSelectSettlementRound1Stage里bot未知的option_type {option_type}")
 
 def handleInitialSettlementRound2(states: list[BotState], my_player_id: int,
-                                  option_type: stage.OptionType, options: list, current_stage: stage.Stage) -> tuple[bool, list]:
+                                  option_type: OptionType, options: list, current_stage: Stage) -> tuple[bool, list]:
     state = states[my_player_id]
-    if option_type == stage.OptionType.SLOT:
+    if option_type == OptionType.SLOT:
         if state.planned_move is not None and state.planned_move in options:
             print(f"|||Player {state.player_id} Round 1 Select {state.planned_move}")
             chosen_slot = state.planned_move
@@ -148,7 +147,7 @@ def handleInitialSettlementRound2(states: list[BotState], my_player_id: int,
             chosen_slot = random.choice(max_slots)
             print(f"|||Player {state.player_id} Round 1 Select {chosen_slot}")
         return current_stage.choose([chosen_slot])
-    elif option_type == stage.OptionType.ROAD:
+    elif option_type == OptionType.ROAD:
         return chooseInitialRoad(states, my_player_id, options, current_stage)
     else:
         raise RuntimeError(f"InitialSelectSettlementRound2Stage里bot未知的option_type {option_type}")

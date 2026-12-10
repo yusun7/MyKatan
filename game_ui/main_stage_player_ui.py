@@ -1,15 +1,15 @@
 import game
-import game_play_stage
-import player_ui
+import stage.game_play_stage as game_play_stage
+import game_ui.player_ui as player_ui
 import pygame
-import stage
-import ui
+from stage.stage import Stage
+import game_ui.ui as ui
 
 LEFT_BUTTON = 1
 RIGHT_BUTTON = 3
 
 class MainStageUi(player_ui.PlayerUi):
-    def __init__(self, player_id: int, game_ui: ui.GameUi, options:list[game_play_stage.MainStage.Substage], stage: stage.Stage):
+    def __init__(self, player_id: int, game_ui: ui.GameUi, options:list[game_play_stage.MainStage.Substage], stage: Stage):
         self.player_id = player_id
         self.gameui = game_ui
         self.options = options
@@ -237,7 +237,7 @@ class MainStageUi(player_ui.PlayerUi):
         return outline_surf
 
 class TradeOfferUi(player_ui.PlayerUi):
-    def __init__(self, trade_player_id: int, player_id: int, game_ui: ui.GameUi, options:list[dict[game.ResourceCard, int]], stage: stage.Stage, allow_counter_trade: bool = True):
+    def __init__(self, trade_player_id: int, player_id: int, game_ui: ui.GameUi, options:list[dict[game.ResourceCard, int]], stage: Stage, allow_counter_trade: bool = True):
         self.trade_player_id = trade_player_id
         self.player_id = player_id
         self.gameui = game_ui
