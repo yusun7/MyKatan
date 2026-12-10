@@ -173,7 +173,7 @@ class Katan:
             raise Exception("玩家数量不能大于4")
 
         self.num_player = num_player
-        self.players = [Player(i, Player.Type.LOCAL) for i in range(num_player)]
+        self.players = [Player(i, Player.Type.BOT) for i in range(num_player)]
         self.players[0].player_type = Player.Type.LOCAL
 
         #地形数据

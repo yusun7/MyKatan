@@ -34,7 +34,7 @@ class BotState:
     def __init__(self, katan: game.Katan, player_id: int):
         self.katan = katan
         self.player_id = player_id
-        self.resource_score = None
+        self.resource_score:dict[game.ResourceCard, int] = None
 
         # 回合内缓存
         self.planned_move = None

@@ -1,4 +1,4 @@
-from bot.bot_state import BotState
+from bot.bot_state import BotState, PlanDevCardAction
 from bot.bot_analyze import PlanMove, Buildable, getPlans, getInsufficientRequiredResource, calculateScoreWithNewRobber, getWinRate
 import game
 import random
@@ -144,7 +144,11 @@ def handleProduction(states: list[BotState], my_player_id: int, option_type: sta
     elif option_type == stage.OptionType.DEVELOPMENT_CARD_IN_HAND:
         # 判断是否需要打出发展卡
         dev_card = selectDevCardToplay(states, my_player_id, options)
-        return current_stage.choose([dev_card] if dev_card != None else [])
+        if dev_card == None:
+            return current_stage.choose([])
+        else:
+            states[my_player_id].planned_action = PlanDevCardAction(dev_card)
+            return current_stage.choose([dev_card])
     elif option_type == stage.OptionType.TERRIAN:
         # 选择盗贼的新位置
         return current_stage.choose([selectNewRobberLocation(states, my_player_id, options)])

@@ -1,7 +1,9 @@
+import bot.bot_dev_card_stage as bot_dev_card_stage
 import bot.bot_initial_stage as bot_initial_stage
 import bot.bot_main_stage as bot_main_stage
 import bot.bot_state as bot_state
 import bot.bot_production_stage as bot_production_stage
+import dev_card_stage
 import game
 import game_play_stage
 import stage
@@ -34,5 +36,14 @@ class BotDecision:
             return bot_main_stage.handlePlayerTrade(self.states, self.player_id, current_stage.offer_player_id, option_type, options, current_stage)
         elif isinstance(current_stage, game_play_stage.PlayerTradeAcceptStage):
             return bot_main_stage.handlePlayerTradeAccept(self.states, self.player_id, option_type, options, current_stage)
+        # 发展卡决断判断
+        elif isinstance(current_stage, dev_card_stage.MonopolyStage):
+            return bot_dev_card_stage.handleMonopoly(self.states, self.player_id, option_type, options, current_stage)
+        elif isinstance(current_stage, dev_card_stage.RoadBuildingStage):
+            return bot_dev_card_stage.handleRoadBuilding(self.states, self.player_id, option_type, options, current_stage)
+        elif isinstance(current_stage, dev_card_stage.InventionStage):
+            return bot_dev_card_stage.handleInvention(self.states, self.player_id, option_type, options, current_stage)
+        elif isinstance(current_stage, dev_card_stage.KnightStage):
+            return bot_dev_card_stage.handleKnight(self.states, self.player_id, option_type, options, current_stage)
         else:
             raise NotImplementedError(f"Bot 尚未实现当前阶段的决策: {type(current_stage).__name__}")

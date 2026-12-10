@@ -578,6 +578,7 @@ def nextMovement(states: list[BotState], my_player_id: int,
     state = states[my_player_id]
     player = state.katan.players[my_player_id]
 
+    state.planned_action = None
     if state.planned_move == None:
         plan_moves = getPlans(states, my_player_id)
         if len(plan_moves) > 0:
@@ -843,7 +844,6 @@ def handlePlayerTradeAccept(states: list[BotState], my_player_id: int, option_ty
         if player_id is None:
             success, animations = current_stage.choose([])
             if success:
-                state.planned_action = None
                 return True, animations
         else:
             success, animations = current_stage.choose([player_id])
@@ -857,7 +857,6 @@ def handlePlayerTradeAccept(states: list[BotState], my_player_id: int, option_ty
         if state.planned_action.decided:
             success, animations = current_stage.choose([True])
             if success:
-                state.planned_action = None
                 return True, animations
             else:
                 raise RuntimeError(f"handlePlayerTradeAccept:TRADE_OFFER决策失败 value={True} options={options}")
