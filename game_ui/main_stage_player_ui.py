@@ -303,7 +303,7 @@ class TradeOfferUi(player_ui.PlayerUi):
         self.gameui.addRenderBoxes([target_rect])
 
         # ---- 文字提示（在两组卡牌上方居中） ----
-        rects = self.gameui.renderTextOnUiScreen(f"Trade offer from Player {self.trade_player_id}",
+        rects = self.gameui.renderTextOnUiScreen(f"Trade offer from {target_player.name}",
                                                  (self.gameui.screen_width / 2, self.gameui.screen_height * 0.15),
                                                  player_color,
                                                  title_font)

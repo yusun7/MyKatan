@@ -34,7 +34,7 @@ class GameUi:
         self.screen = pygame.Surface((self.screen_width, self.screen_height))
         self.board_screen = pygame.Surface((self.screen_width, self.screen_height), pygame.SRCALPHA)
         self.ui_screen = pygame.Surface((self.screen_width, self.screen_height), pygame.SRCALPHA)
-        self.render_boxes = []
+        self.render_boxes:list[pygame.Rect] = []
         self.shake_offset = (0, 0)
 
         # UI相关数据

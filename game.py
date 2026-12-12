@@ -123,13 +123,15 @@ class Shore:
 # 玩家参数class
 class Player:
     class Type(Enum):
-        LOCAL = 0
-        BOT = 1
-        REMOTE = 2
+        UNKNOWN = 0
+        LOCAL = 1
+        BOT = 2
+        REMOTE = 3
 
-    def __init__(self, id:int, player_type: Type):
+    def __init__(self, id:int, player_type: Type, name: str = None):
         self.id = id
         self.player_type = player_type
+        self.name = f"Player {id}" if name is None else name
         self.resource_cards = []
         self.development_cards = []
         self.settlements = 5    # 还剩的可建造聚居地数量

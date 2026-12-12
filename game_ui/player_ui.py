@@ -606,7 +606,7 @@ class GameOverUi(PlayerUi): #TODO ai生成，未检查
         self._add(self.panel_rect)
 
         # ---- 标题 ----
-        title = self.title_font.render(f"Winner: Player {self.winner_id}",
+        title = self.title_font.render(f"Winner: {self.player.name}",
                                        True, (255, 215, 0))
         title_rect = title.get_rect(center=(self.panel_rect.centerx,
                                             self.panel_rect.top + 40))

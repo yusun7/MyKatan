@@ -41,7 +41,7 @@ class ScoreBoard(player_ui.PlayerUi):
             pygame.draw.rect(self.gameui.screen, self.player.color, self.pannel_pos, 0, 10)
             pygame.draw.rect(self.gameui.screen, (0,0,0), self.pannel_pos, 1, 10)
             font = pygame.font.Font(None, 30)
-            player_name = font.render(f"Player{self.player_id}     Score: {self.player.getScore() if self.gameui.katan.winner == -1 else self.player.getRealScore()}", False, (0,0,0))
+            player_name = font.render(f"{self.player.name}     Score: {self.player.getScore() if self.gameui.katan.winner == -1 else self.player.getRealScore()}", False, (0,0,0))
             name_rect = self.pannel_pos.move(5, 5)
             self.gameui.screen.blit(player_name, name_rect)
             self.gameui.addRenderBoxes([name_rect])
