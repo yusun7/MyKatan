@@ -32,4 +32,6 @@ class CreateGameControl:
 
     def handleOptionEvent(self, event):
         self.create_game_menu.mouseDownEvent(event)
+        if self.create_game_menu.menu_close_notified:
+            self.running = False
         

@@ -20,6 +20,10 @@ class MainMenuControl:
                     self.running = False
                 elif event.type == pygame.MOUSEBUTTONDOWN:
                     self.handleOptionEvent(event)
+                elif event.type == pygame.KEYDOWN:
+                    self.main_menu.keyDownEvent(event)
+                elif event.type == pygame.TEXTINPUT:
+                    self.main_menu.textInputEvent(event)
                 elif event.type == pygame.WINDOWRESTORED:
                     self.main_menu.need_update = True
 
@@ -36,6 +40,7 @@ class MainMenuControl:
     def handleOptionEvent(self, event):
         self.main_menu.mouseDownEvent(event)
         if self.main_menu.create_game_notified:
+            self.main_menu.create_game_notified = False
             create_game_menu = create_game_control.CreateGameControl(self.main_screen, self.user)
             self.app_quit = not create_game_menu.run()
             if self.app_quit:

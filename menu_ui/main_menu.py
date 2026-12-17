@@ -1,8 +1,23 @@
 import pygame
 import user_data
 
+import menu_ui.text_box as text_box
+
 LEFT_BUTTON = 1
 RIGHT_BUTTON = 3
+
+# —— 用户名面板 ——
+USER_NAME_HINT_TEXT = "ENTER NEW NAME"
+USER_NAME_CONFIRM_TEXT = "CONFIRM"
+USER_NAME_CLOSE_TEXT = "CLOSE"
+
+PANEL_COLOR = (242, 230, 201)               # 面板：羊皮纸色（不透明，每帧直接盖住旧内容）
+PANEL_BORDER_COLOR = (184, 124, 20)         # 面板：金色边框
+PANEL_HINT_COLOR = (110, 70, 25)
+PANEL_TEXT_COLOR = (74, 44, 16)
+PANEL_BUTTON_HOVER_COLOR = (30, 200, 30)
+PANEL_OVERLAY_COLOR = (0, 0, 0, 140)        # 面板后面的半透明遮罩
+PANEL_PADDING = 24
 
 class MainMenu:
     def __init__(self, main_screen: pygame.Surface, user: user_data.UserData):
@@ -61,10 +76,53 @@ class MainMenu:
         self.user_name_hover = False
 
         self.user_name_pannel_active = False
-        
+        self.user_name_pannel_need_update = True
+
+        # 用户名面板字体
+        self.pannel_font = pygame.font.Font("font/menu.otf", int(self.screen_height * 0.032))
+        self.text_box_font = pygame.font.Font("font/menu.otf", int(self.screen_height * 0.04))
+        self.pannel_button_font = pygame.font.Font("font/menu.otf", int(self.screen_height * 0.038))
+
+        self.user_name_hint_img = self.pannel_font.render(USER_NAME_HINT_TEXT, True, PANEL_HINT_COLOR)
+        self.confirm_button_img = self.pannel_button_font.render(USER_NAME_CONFIRM_TEXT, True, PANEL_TEXT_COLOR)
+        self.confirm_button_hover_img = self.pannel_button_font.render(USER_NAME_CONFIRM_TEXT, True, PANEL_BUTTON_HOVER_COLOR)
+        self.close_button_img = self.pannel_button_font.render(USER_NAME_CLOSE_TEXT, True, PANEL_TEXT_COLOR)
+        self.close_button_hover_img = self.pannel_button_font.render(USER_NAME_CLOSE_TEXT, True, PANEL_BUTTON_HOVER_COLOR)
+
+        # 面板大小由内容算出来：上下内边距 + 提示 + 输入框 + 按钮 + 间距
+        pannel_width = int(self.screen_width * 0.42)
+        text_box_height = int(self.screen_height * 0.075)
+        pannel_height = (PANEL_PADDING * 2 + self.user_name_hint_img.get_height() + 16
+                         + text_box_height + 32 + self.confirm_button_img.get_height())
+        self.user_name_pannel_rect = pygame.Rect(0, 0, pannel_width, pannel_height)
+        self.user_name_pannel_rect.center = (self.screen_width / 2, self.screen_height / 2)
+
+        # 提示文字
+        self.user_name_hint_rect = self.user_name_hint_img.get_rect(
+            midtop=(self.user_name_pannel_rect.centerx, self.user_name_pannel_rect.top + PANEL_PADDING)
+        )
+
+        # 输入框
+        text_box_rect = pygame.Rect(0, 0, pannel_width - 64, text_box_height)
+        text_box_rect.midtop = (self.user_name_pannel_rect.centerx, self.user_name_hint_rect.bottom + 16)
+        self.user_name_text_box = text_box.TextBox(self.text_box_font, text_box_rect, user.name)
+
+        # 确认 / 关闭 按钮
+        button_y = text_box_rect.bottom + 32 + self.confirm_button_img.get_height() // 2
+        self.confirm_button_rect = self.confirm_button_img.get_rect(
+            center=(self.user_name_pannel_rect.centerx - pannel_width * 0.18, button_y)
+        )
+        self.close_button_rect = self.close_button_img.get_rect(
+            center=(self.user_name_pannel_rect.centerx + pannel_width * 0.18, button_y)
+        )
 
     def render(self):
         mouse_pos = pygame.mouse.get_pos()
+
+        # 面板打开时只画面板，底下的菜单保持被遮罩压暗的样子
+        if self.user_name_pannel_active:
+            self._renderUserNamePannel(mouse_pos)
+            return
 
         # 渲染标题
         if self.need_update:
@@ -98,6 +156,39 @@ class MainMenu:
 
         self.need_update = False
 
+    def _renderUserNamePannel(self, mouse_pos: tuple[int, int]):
+        """画用户名面板：遮罩 + 面板 + 提示 + 输入框 + 确认/关闭按钮"""
+        pannel_rect = self.user_name_pannel_rect
+
+        # 刚打开时铺一次全屏遮罩；之后每帧只重画面板区域
+        if self.user_name_pannel_need_update:
+            overlay = pygame.Surface((self.screen_width, self.screen_height), pygame.SRCALPHA)
+            overlay.fill(PANEL_OVERLAY_COLOR)
+            self.menu_screen.blit(overlay, (0, 0))
+            self.addRenderBox(self.menu_screen.get_rect())
+            self.user_name_pannel_need_update = False
+
+        # 面板是不透明的，每帧直接重画即可盖掉上一帧的光标和按钮高亮
+        self.addRenderBox(pannel_rect)
+
+        pygame.draw.rect(self.menu_screen, PANEL_COLOR, pannel_rect, border_radius=16)
+        pygame.draw.rect(self.menu_screen, PANEL_BORDER_COLOR, pannel_rect, width=3, border_radius=16)
+
+        self.menu_screen.blit(self.user_name_hint_img, self.user_name_hint_rect)
+
+        self.user_name_text_box.update()
+        self.user_name_text_box.render(self.menu_screen)
+
+        self._renderPannelButton(self.confirm_button_rect, self.confirm_button_img,
+                                 self.confirm_button_hover_img, mouse_pos)
+        self._renderPannelButton(self.close_button_rect, self.close_button_img,
+                                 self.close_button_hover_img, mouse_pos)
+
+    def _renderPannelButton(self, rect: pygame.Rect, img: pygame.Surface,
+                            hover_img: pygame.Surface, mouse_pos: tuple[int, int]):
+        """面板按钮：悬停时换成高亮文字"""
+        self.menu_screen.blit(hover_img if rect.collidepoint(mouse_pos) else img, rect)
+
     def update(self):
         for rect in self.render_boxes:
             self.main_screen.blit(self.background_screen, rect, rect)
@@ -108,12 +199,87 @@ class MainMenu:
         self.render_boxes.clear()
 
     def mouseDownEvent(self, event: pygame.event.Event) -> bool:
-        if event.button == LEFT_BUTTON:
-            if self.create_game_rect.collidepoint(event.pos):
-                self.need_update = True
-                self.create_game_notified = True
+        # 面板打开时，右键直接关掉面板
+        if event.button == RIGHT_BUTTON:
+            if self.user_name_pannel_active:
+                self.closeUserNamePannel()
+                return True
+            return False
+
+        if event.button != LEFT_BUTTON:
+            return False
+
+        if self.user_name_pannel_active:
+            if self.confirm_button_rect.collidepoint(event.pos):
+                self.confirmUserName()
+            elif self.close_button_rect.collidepoint(event.pos):
+                self.closeUserNamePannel()
+            # 面板打开时吞掉所有左键点击，防止点到底下的按钮
+            return True
+
+        if self.create_game_rect.collidepoint(event.pos):
+            self.need_update = True
+            self.create_game_notified = True
+        elif self.user_name_rect.collidepoint(event.pos):
+            self.openUserNamePannel()
 
         return False
+
+    def keyDownEvent(self, event: pygame.event.Event) -> bool:
+        if not self.user_name_pannel_active:
+            return False
+
+        if event.key == pygame.K_ESCAPE:
+            self.closeUserNamePannel()
+            return True
+        if event.key == pygame.K_RETURN:
+            self.confirmUserName()
+            return True
+
+        return self.user_name_text_box.handleEvent(event)
+
+    def textInputEvent(self, event: pygame.event.Event) -> bool:
+        if not self.user_name_pannel_active:
+            return False
+
+        return self.user_name_text_box.handleEvent(event)
+
+    def openUserNamePannel(self):
+        """打开用户名面板，输入框自动获得焦点"""
+        self.user_name_pannel_active = True
+        self.user_name_pannel_need_update = True
+        self.user_name_text_box.setText(self.user.name)
+        self.user_name_text_box.setActive(True)
+        pygame.key.start_text_input()       # 打开输入法，支持输入中文
+
+    def closeUserNamePannel(self):
+        """关闭面板，并重画被遮住的菜单"""
+        if not self.user_name_pannel_active:
+            return
+
+        self.user_name_pannel_active = False
+        self.user_name_text_box.setActive(False)
+        pygame.key.stop_text_input()
+
+        # 遮罩和面板画在 menu_screen 上，整层清掉后让下一帧重画菜单
+        self.menu_screen.fill((0, 0, 0, 0))
+        self.addRenderBox(self.menu_screen.get_rect())
+        self.need_update = True
+
+    def confirmUserName(self):
+        """用输入框里的名字更新 UserData，然后关闭面板"""
+        new_name = self.user_name_text_box.getText().strip()
+        if new_name == "":
+            return          # 空名字不保存，面板保持打开
+
+        self.user.set_name(new_name)
+        self._updateUserNameText()
+        self.closeUserNamePannel()
+
+    def _updateUserNameText(self):
+        """用户名改完后，重新渲染左下角的名字"""
+        self.user_name_text = self.user_name_font.render(f"Player Name: {self.user.name}", True, (0, 0, 0))
+        self.user_name_rect = self.user_name_text.get_rect(bottomleft=(10, self.screen_height - 10))
 
     def addRenderBox(self, render_box: pygame.Rect):
         self.render_boxes.append(render_box)
