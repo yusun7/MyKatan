@@ -128,16 +128,36 @@ class Player:
         BOT = 2
         REMOTE = 3
 
-    def __init__(self, id:int, player_type: Type, name: str = None):
+    class Color(Enum):
+        DEFAULT = ((150, 150, 150), None, None, None)
+        ORANGE = ((234,127,46), "picture/settlement0.png", "picture/city0.png", "picture/road0.png")
+        BLUE = ((34,125,184), "picture/settlement1.png", "picture/city1.png", "picture/road1.png")
+        RED = ((209,42,56), "picture/settlement2.png", "picture/city2.png", "picture/road2.png")
+        WHITE = ((195,195,195), "picture/settlement3.png", "picture/city3.png", "picture/road3.png")
+
+        def __init__(self, color, settlement, city, road):
+            self.color_value = color
+            self.settlement_path = settlement
+            self.city_path = city
+            self.road_path = road
+
+        def next(self):
+            members = [m for m in self.__class__ if m is not self.__class__.DEFAULT]
+            idx = members.index(self) if self in members else -1
+            return members[(idx + 1) % len(members)]
+
+    def __init__(self, id:int, player_type: Type, color: Color, name: str = None, is_host: bool = False):
         self.id = id
         self.player_type = player_type
+        self.color = color
         self.name = f"Player {id}" if name is None else name
+        self.is_host = is_host
+
         self.resource_cards = []
         self.development_cards = []
         self.settlements = 5    # 还剩的可建造聚居地数量
         self.cities = 4         # 还剩的可建造城市数量
         self.roads = 15
-        self.color = (0,0,0)
         self.pannel_pos = None
         self.vp = 0
         self.is_longest_road = False
@@ -151,14 +171,20 @@ class Player:
             ResourceCard.WHEAT: 4,
             ResourceCard.ORE: 4
         }
-        if id == 0:
-            self.color = (234,127,46)
-        elif id == 1:
-            self.color = (34,125,184)
-        elif id == 2:
-            self.color = (209,42,56)
-        elif id == 3:
-            self.color = (195,195,195)
+        # if id == 0:
+        #     self.color = (234,127,46)
+        # elif id == 1:
+        #     self.color = (34,125,184)
+        # elif id == 2:
+        #     self.color = (209,42,56)
+        # elif id == 3:
+        #     self.color = (195,195,195)
+
+    def __str__(self):
+        return f"(id: {self.id} type: {self.player_type.name} color: {self.color} name: {self.name} is_host: {self.is_host})"
+
+    def __repr__(self):
+        return str(self)
 
     def getScore(self) -> int:
         score = self.vp + (2 if self.is_largest_army else 0) + (2 if self.is_longest_road else 0)
@@ -170,13 +196,12 @@ class Player:
         return score
 
 class Katan:
-    def __init__(self,num_player = 4):
-        if (num_player > 4):
+    def __init__(self, players: list[Player]):
+        if len(players) > 4:
             raise Exception("玩家数量不能大于4")
 
-        self.num_player = num_player
-        self.players = [Player(i, Player.Type.BOT) for i in range(num_player)]
-        self.players[0].player_type = Player.Type.LOCAL
+        self.num_player = len(players)
+        self.players = players
 
         #地形数据
         self.board = [[TerrianSlot(i, 0) for i in range(3)],

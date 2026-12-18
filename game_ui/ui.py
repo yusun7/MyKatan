@@ -52,7 +52,12 @@ class GameUi:
                       pygame.Rect(self.screen_width - 205, 5, 200, 150),
                       pygame.Rect(self.screen_width - 205, self.screen_height - 155, 200, 150),
                       pygame.Rect(5, self.screen_height - 155, 200, 150)]
-        player_pos = 3
+
+        host_pos = next(
+                        (i for i, player in enumerate(self.katan.players) if player.is_host),
+                        0
+                    )
+        player_pos = 3 - host_pos
         score_boards = []
         for i, player in enumerate(self.katan.players):
             player.pannel_pos = pannelPositions[(i + player_pos) % 4]
@@ -152,7 +157,7 @@ class GameUi:
 
     def renderRoads(self):
         for road in self.katan.roads:
-            color = self.katan.players[road.player_id].color
+            color = self.katan.players[road.player_id].color.color_value
             p1 = self.getSlotPos(road.slot1.position[0], road.slot1.position[1])
             p2 = self.getSlotPos(road.slot2.position[0], road.slot2.position[1])
             self.addRenderBoxes([rect_from_points(p1, p2)])
@@ -163,11 +168,12 @@ class GameUi:
             for j, slot in enumerate(row):
                 img = None
                 if slot.player_id >= 0:
+                    player = self.katan.players[slot.player_id]
                     if slot.vp == 1:
-                        img = pygame.image.load(f"picture/settlement{slot.player_id}.png").convert_alpha()
+                        img = pygame.image.load(player.color.settlement_path).convert_alpha()
                         img = pygame.transform.smoothscale(img, (22, 22))
                     elif slot.vp == 2:
-                        img = pygame.image.load(f"picture/city{slot.player_id}.png").convert_alpha()
+                        img = pygame.image.load(player.color.city_path).convert_alpha()
                         img = pygame.transform.smoothscale(img, (34, 33))
 
                 if img != None:
@@ -198,14 +204,14 @@ class GameUi:
         if player_id != self.action_player:
             pannel_pos = self.katan.players[self.action_player].pannel_pos.copy()
             pannel_pos.update(pannel_pos.left + 120, pannel_pos.top + 130, 70, 15)
-            pygame.draw.rect(self.screen, self.katan.players[self.action_player].color, pannel_pos)
+            pygame.draw.rect(self.screen, self.katan.players[self.action_player].color.color_value, pannel_pos)
             self.addRenderBoxes([pannel_pos])
             self.action_player = player_id
 
         pannel_pos = self.katan.players[self.action_player].pannel_pos.copy()
         pannel_pos.update(pannel_pos.left + 120, pannel_pos.top + 130, 70, 15)
         font = pygame.font.Font(None, 20)
-        reminder = font.render("Thinking...", False, color_over_time((0,0,0),self.katan.players[self.action_player].color, 5))
+        reminder = font.render("Thinking...", False, color_over_time((0,0,0),self.katan.players[self.action_player].color.color_value, 5))
         self.screen.blit(reminder, pannel_pos)
         self.addRenderBoxes([pannel_pos])
 

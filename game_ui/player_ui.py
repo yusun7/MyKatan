@@ -41,7 +41,7 @@ class SelectSlotButtons(PlayerUi):
             if needBackup:
                 backup_rect = hitbox.inflate(5, 5)
                 self.backup_rects.append(backup_rect)
-            pygame.draw.circle(self.gameui.ui_screen, hover_color if hitbox.collidepoint(mouse_pos) else ui.color_over_time(color, self.player.color), slot_pos, 15, 5)
+            pygame.draw.circle(self.gameui.ui_screen, hover_color if hitbox.collidepoint(mouse_pos) else ui.color_over_time(color, self.player.color.color_value), slot_pos, 15, 5)
             renderBoxes.append(hitbox)
         self.gameui.addRenderBoxes(renderBoxes)
 
@@ -92,7 +92,7 @@ class SelectTerrianButtons(PlayerUi):
             if needBackup:
                 backup_rect = hitbox.inflate(5, 5)
                 self.backup_rects.append(backup_rect)
-            pygame.draw.circle(self.gameui.ui_screen, hover_color if hitbox.collidepoint(mouse_pos) else ui.color_over_time(color, self.player.color), terrian_pos, 20, 5)
+            pygame.draw.circle(self.gameui.ui_screen, hover_color if hitbox.collidepoint(mouse_pos) else ui.color_over_time(color, self.player.color.color_value), terrian_pos, 20, 5)
             renderBoxes.append(hitbox)
         self.gameui.addRenderBoxes(renderBoxes)
 
@@ -147,7 +147,7 @@ class SelectRoadButtons(PlayerUi):
             if needBackup:
                 backup_rect = hitbox.inflate(5, 5)
                 self.backup_rects.append(backup_rect)
-            pygame.draw.line(self.gameui.ui_screen, hover_color if hitbox.collidepoint(mouse_pos) else ui.color_over_time(color, self.player.color), slot1_pos, slot2_pos, 10)
+            pygame.draw.line(self.gameui.ui_screen, hover_color if hitbox.collidepoint(mouse_pos) else ui.color_over_time(color, self.player.color.color_value), slot1_pos, slot2_pos, 10)
             renderBoxes.append(hitbox)
         self.gameui.addRenderBoxes(renderBoxes)
 
@@ -198,7 +198,7 @@ class RollDiceButton(PlayerUi):
         bg_rect = button_rect.inflate(20, 20)
         if self.backup_rect == None:
             self.backup_rect = bg_rect
-        pygame.draw.rect(self.gameui.ui_screen, hover_color if hitbox.collidepoint(mouse_pos) else ui.color_over_time(color, self.player.color), bg_rect, border_radius = 10)
+        pygame.draw.rect(self.gameui.ui_screen, hover_color if hitbox.collidepoint(mouse_pos) else ui.color_over_time(color, self.player.color.color_value), bg_rect, border_radius = 10)
         self.gameui.ui_screen.blit(button, button_rect)
         self.gameui.addRenderBoxes([bg_rect])
 
@@ -232,14 +232,14 @@ class SelectPlayerButton(PlayerUi):
             needBackup = True
 
         for target_player_id in self.target_player_ids:
-            color = self.gameui.katan.players[target_player_id].color
+            color = self.gameui.katan.players[target_player_id].color.color_value
             hitbox = self.gameui.katan.players[target_player_id].pannel_pos
             if needBackup:
                 backup_rect = hitbox.inflate(20, 20)
                 self.backup_rects.append(backup_rect)
 
-            pygame.draw.rect(self.gameui.ui_screen, hover_color + (100,) if hitbox.collidepoint(mouse_pos) else ui.color_over_time(color, self.player.color) + (100,), hitbox, border_radius=10)
-            pygame.draw.rect(self.gameui.ui_screen, hover_color if hitbox.collidepoint(mouse_pos) else ui.color_over_time(color, self.player.color), hitbox, width=3, border_radius=10)
+            pygame.draw.rect(self.gameui.ui_screen, hover_color + (100,) if hitbox.collidepoint(mouse_pos) else ui.color_over_time(color, self.player.color.color_value) + (100,), hitbox, border_radius=10)
+            pygame.draw.rect(self.gameui.ui_screen, hover_color if hitbox.collidepoint(mouse_pos) else ui.color_over_time(color, self.player.color.color_value), hitbox, width=3, border_radius=10)
             self.gameui.addRenderBoxes([hitbox])
 
     def mouseDownEvent(self, event) -> tuple[bool, list]:
@@ -337,7 +337,7 @@ class SelectResourceCard(PlayerUi):
         total = self._total()
         rects = self.gameui.renderTextOnUiScreen(f"Select {self.max_total} resource(s)" if self.max_total is not None else f"Select trade resource(s)",
                                                  (self.gameui.screen_width / 2, self.gameui.screen_height * 0.42),
-                                                 self.player.color, font)
+                                                 self.player.color.color_value, font)
         self.backup_rects.extend(rects)
         self.gameui.addRenderBoxes(rects)
 
@@ -348,7 +348,7 @@ class SelectResourceCard(PlayerUi):
         button_rect = ok_rect.inflate(40, 18)
         self.button_rect = button_rect
         color = (30, 200, 30) if (total > 0 and button_rect.collidepoint(mouse_pos)) \
-                else self.player.color if total > 0 else (120, 120, 120)
+                else self.player.color.color_value if total > 0 else (120, 120, 120)
         pygame.draw.rect(self.gameui.ui_screen, color, button_rect, border_radius=12)
         self.gameui.ui_screen.blit(ok_text, ok_rect)
         self.backup_rects.append(button_rect.inflate(5, 5))
@@ -493,9 +493,9 @@ class GameOverUi(PlayerUi): #TODO ai生成，未检查
 
         # 图标（缺失时返回 None，render 里画占位框）
         self.settlement_img = self._load_scaled(
-            f"picture/settlement{winner_id}.png", (30, 30))
+            self.player.color.settlement_path, (30, 30))
         self.city_img = self._load_scaled(
-            f"picture/city{winner_id}.png", (44, 44))
+            self.player.color.city_path, (44, 44))
         self.vp_card_img = self._load_scaled(
             game.DevelopmentCard.VICTORY_POINT.value, (40, 54))
         self.longest_road_img = self._load_scaled(

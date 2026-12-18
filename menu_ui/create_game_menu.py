@@ -1,5 +1,3 @@
-from enum import Enum
-import random
 import pygame
 import game
 import user_data
@@ -8,24 +6,11 @@ LEFT_BUTTON = 1
 RIGHT_BUTTON = 3
 
 class PlayerSlot:
-    class Color(Enum):
-        DEFAULT = (150, 150, 150)
-        ORANGE = (234,127,46)
-        BLUE = (34,125,184)
-        RED = (209,42,56)
-        WHITE = (195,195,195)
-
-        def next(self):
-            members = [m for m in self.__class__ if m is not self.__class__.DEFAULT]
-            idx = members.index(self) if self in members else -1
-            return members[(idx + 1) % len(members)]
-
-
     def __init__(self, id: int, rect: pygame.Rect, render_boxes:list[pygame.Rect], kickable: bool = True):
         self.id = id
         self.player_type = game.Player.Type.UNKNOWN
         self.name = ""
-        self.color:tuple[int,int,int] = self.Color.DEFAULT.value
+        self.color = game.Player.Color.DEFAULT
 
         # UI数据
         self.rect = rect
@@ -38,7 +23,6 @@ class PlayerSlot:
         self.close_button_rect = pygame.Rect(self.rect.right - self.close_button_size - 20, 
                                              self.rect.top + 20,
                                              self.close_button_size, self.close_button_size)
-        self.rect_hover = False
 
         # 空槽位的“添加玩家”界面
         self.add_label_font = pygame.font.Font(None, int(self.rect.height * 0.15))
@@ -69,7 +53,7 @@ class PlayerSlot:
             self.setPlayerName(f"GUEST {self.id}")
         else:
             self.setPlayerName("")
-            self.color = self.Color.DEFAULT.value
+            self.color = game.Player.Color.DEFAULT
 
         if self.kickable:
             self.type_label = self.default_font.render(f"({self.player_type.name})", True, (0, 0, 0))
@@ -80,17 +64,16 @@ class PlayerSlot:
         self.add_local_hover = False
         self.need_update = True
 
-    def setColor(self, color: Color):
-        if color is not None and color != self.Color.DEFAULT:
-            self.color = color.value
-            self.rect_hover = False
+    def setColor(self, color: game.Player.Color):
+        if color is not None and color != game.Player.Color.DEFAULT:
+            self.color = color
             self.need_update = True
 
     def render(self, screen: pygame.Surface, mouse_pos, force:bool = False):
         if force or self.need_update:
             self.render_boxes.append(self.rect)
-            pygame.draw.rect(screen, self.color, self.rect, border_radius=6)
-            pygame.draw.rect(screen, tuple(max(c - 50, 0) for c in self.color), self.rect, width=2, border_radius=6)
+            pygame.draw.rect(screen, self.color.color_value, self.rect, border_radius=6)
+            pygame.draw.rect(screen, tuple(max(c - 50, 0) for c in self.color.color_value), self.rect, width=2, border_radius=6)
 
         if self.player_type == game.Player.Type.UNKNOWN:
             """画空槽位：中间分隔线，左半边“+ AI”，右半边“+ LOCAL”"""
@@ -114,7 +97,7 @@ class PlayerSlot:
                     pygame.draw.rect(screen, (255, 240, 170, 200), self.add_ai_rect.inflate(-12, -12), border_radius=6)
                 else:
                     self.render_boxes.append(self.add_ai_rect)
-                    pygame.draw.rect(screen, self.color, self.add_ai_rect.inflate(-12, -12), border_radius=6)
+                    pygame.draw.rect(screen, self.color.color_value, self.add_ai_rect.inflate(-12, -12), border_radius=6)
 
                 icon_center = (self.add_ai_rect.centerx, add_icon_center_y)
                 self._renderAddIcon(screen, icon_center, add_icon_radius)
@@ -129,7 +112,7 @@ class PlayerSlot:
                     pygame.draw.rect(screen, (255, 240, 170, 200), self.add_local_rect.inflate(-12, -12), border_radius=6)
                 else:
                     self.render_boxes.append(self.add_local_rect)
-                    pygame.draw.rect(screen, self.color, self.add_local_rect.inflate(-12, -12), border_radius=6)
+                    pygame.draw.rect(screen, self.color.color_value, self.add_local_rect.inflate(-12, -12), border_radius=6)
 
                 icon_center = (self.add_local_rect.centerx, add_icon_center_y)
                 self._renderAddIcon(screen, icon_center, add_icon_radius)
@@ -137,17 +120,6 @@ class PlayerSlot:
                 screen.blit(self.add_local_text, label_rect)   
         else:
             if len(self.name) > 0:
-                # TODO　删除
-                # if self.rect_hover != self.rect.collidepoint(mouse_pos):
-                #     self.rect_hover = self.rect.collidepoint(mouse_pos)
-                #     self.render_boxes.append(self.rect)
-                #     if self.rect_hover:
-                #         pygame.draw.rect(screen, tuple(min(c + 50, 255) for c in self.color), self.rect, border_radius=6)
-                #         pygame.draw.rect(screen, tuple(max(c - 50, 0) for c in self.color), self.rect, width=2, border_radius=6)
-                #     else:
-                #         pygame.draw.rect(screen, self.color, self.rect, border_radius=6)
-                #         pygame.draw.rect(screen, tuple(max(c - 50, 0) for c in self.color), self.rect, width=2, border_radius=6)
-
                 self.render_boxes.append(self.name_label_rect)
                 screen.blit(self.name_label, self.name_label_rect)
 
@@ -161,7 +133,7 @@ class PlayerSlot:
                     if self.close_button_rect.collidepoint(mouse_pos):
                         pygame.draw.circle(screen, (255, 0, 0), close_button_center, close_button_radius)
                     else:
-                        pygame.draw.circle(screen, self.color, close_button_center, close_button_radius)
+                        pygame.draw.circle(screen, self.color.color_value, close_button_center, close_button_radius)
                     pygame.draw.circle(screen, (70, 70, 70), close_button_center, close_button_radius, 2)
 
                     # 画圆圈里的 X
@@ -185,7 +157,7 @@ class PlayerSlot:
                 self.setPlayerType(game.Player.Type.LOCAL)
                 return True
         else:
-            if self.close_button_rect.collidepoint(event.pos):
+            if self.kickable and self.close_button_rect.collidepoint(event.pos):
                 self.setPlayerType(game.Player.Type.UNKNOWN)
                 return True
 
@@ -210,8 +182,9 @@ class CreateGameMenu:
         self.need_update = True
         self.render_boxes:list[pygame.Rect] = []
         self.menu_close_notified = False
+        self.start_game_notified = False
 
-        self.current_color = PlayerSlot.Color.ORANGE
+        self.current_color = game.Player.Color.ORANGE
 
         self.player_slots:list[PlayerSlot] = \
             [ PlayerSlot(i, pygame.Rect(i % 2 * self.screen_width * 0.4 + self.screen_width * 0.15,
@@ -240,13 +213,22 @@ class CreateGameMenu:
         self.title_text = self.title_font.render(f"{self.user.name}'s Room", True, (0, 0, 0))
         self.title_text_rect = self.title_text.get_rect(midtop=(self.screen_width / 2, 20))
 
+        self.start_game_font = pygame.font.Font(None, int(self.screen_height * 0.1))
+        self.start_game_text = self.start_game_font.render(f"START", True, (0,0,0))
+        self.start_game_rect = self.start_game_text.get_rect(bottomright=(self.screen_width - 40, self.screen_height - 20)).inflate(30, 30)
+        self.start_game_hover = False
+        self.start_game_enable = False
+
     def render(self):
         mouse_pos = pygame.mouse.get_pos()
 
-        # 渲染背景
+        # 渲染背景、标题
         if self.need_update:
             self.background_screen.blit(self.background, (0, 0))
             self.addRenderBox(self.background_screen.get_rect())
+
+            self.addRenderBox(self.title_text_rect)
+            self.menu_screen.blit(self.title_text, self.title_text_rect)
 
         # 渲染操作界面
         for slot_id, player_slot in enumerate(self.player_slots):
@@ -275,9 +257,20 @@ class CreateGameMenu:
             else:
                 self.menu_screen.blit(self.back_text, self.back_text_rect)
 
-        if self.need_update:
-            self.addRenderBox(self.title_text_rect)
-            self.menu_screen.blit(self.title_text, self.title_text_rect)
+        if (self.need_update or 
+                self.start_game_enable != sum(1 for player_slot in self.player_slots if player_slot.player_type != game.Player.Type.UNKNOWN) >= 3 or
+                self.start_game_hover != self.start_game_rect.collidepoint(mouse_pos)):
+            self.start_game_hover = self.start_game_rect.collidepoint(mouse_pos)
+            self.start_game_enable = sum(1 for player_slot in self.player_slots if player_slot.player_type != game.Player.Type.UNKNOWN) >= 3
+            self.addRenderBox(self.start_game_rect)
+            if self.start_game_enable:
+                if self.start_game_hover:
+                    pygame.draw.rect(self.menu_screen, (80, 250, 80), self.start_game_rect, border_radius = 5)
+                else:
+                    pygame.draw.rect(self.menu_screen, (30, 200, 30), self.start_game_rect, border_radius = 5)
+            else:
+                pygame.draw.rect(self.menu_screen, (100, 100, 100), self.start_game_rect, border_radius = 5)
+            self.menu_screen.blit(self.start_game_text, self.start_game_text.get_rect(center=self.start_game_rect.center))
 
         self.need_update = False
 
@@ -294,6 +287,8 @@ class CreateGameMenu:
         if event.button == LEFT_BUTTON:
             if self.back_text_rect.collidepoint(event.pos):
                 self.menu_close_notified = True
+            elif self.start_game_enable and self.start_game_rect.collidepoint(event.pos):
+                self.start_game_notified = True
 
         for slot_id, player_slot in enumerate(self.player_slots):
             if player_slot.mouseDownEvent(event):
@@ -307,13 +302,13 @@ class CreateGameMenu:
 
         return False
 
-    def _nextUnusedColor(self) -> PlayerSlot.Color:
+    def _nextUnusedColor(self) -> game.Player.Color:
         """从还没被占用的颜色里随机挑下个作为新玩家颜色"""
         selected_color = self.current_color
         while True:
             color_used = False
             for player_slot in self.player_slots:
-                if player_slot.color == selected_color.value:
+                if player_slot.color == selected_color:
                     color_used = True
                     break
             if not color_used:

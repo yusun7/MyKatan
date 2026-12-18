@@ -45,5 +45,6 @@ class MainMenuControl:
             self.app_quit = not create_game_menu.run()
             if self.app_quit:
                 self.running = False
+                self.app_quit = True
 
 

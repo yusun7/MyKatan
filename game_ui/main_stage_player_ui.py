@@ -19,19 +19,19 @@ class MainStageUi(player_ui.PlayerUi):
 
         self.backup_rects = [] # 被按钮遮盖部分的位置
 
-        self.settlement_img = pygame.image.load(f"picture/settlement{player_id}.png").convert_alpha()
+        self.settlement_img = pygame.image.load(self.player.color.settlement_path).convert_alpha()
         self.settlement_img = pygame.transform.smoothscale(self.settlement_img, (22, 22))
         self.settlement_rect = self.settlement_img.get_rect()
         self.settlement_rect.center = (35, self.gameui.screen_height / 2 + 100)
         self.settlement_hover = False
 
-        self.city_img = pygame.image.load(f"picture/city{player_id}.png").convert_alpha()
+        self.city_img = pygame.image.load(self.player.color.city_path).convert_alpha()
         self.city_img = pygame.transform.smoothscale(self.city_img, (34, 33))
         self.city_rect = self.city_img.get_rect()
         self.city_rect.center = (80, self.gameui.screen_height / 2 + 100)
         self.city_hover = False
 
-        self.road_img = pygame.image.load(f"picture/road{player_id}.png").convert_alpha()
+        self.road_img = pygame.image.load(self.player.color.road_path).convert_alpha()
         self.road_img = pygame.transform.smoothscale(self.road_img, (44, 16))
         self.road_rect = self.road_img.get_rect()
         self.road_rect.center = (135, self.gameui.screen_height / 2 + 100)
@@ -117,7 +117,7 @@ class MainStageUi(player_ui.PlayerUi):
         if score_board.resource_card_pannel.active:
             trade_bank_button_hover = self.trade_bank_button_rect.collidepoint(mouse_pos)
             self.trade_bank_button_active = score_board.resource_card_pannel.active
-            pygame.draw.rect(self.gameui.ui_screen, hover_color if trade_bank_button_hover else self.player.color, self.trade_bank_button_rect, border_radius = 10)
+            pygame.draw.rect(self.gameui.ui_screen, hover_color if trade_bank_button_hover else self.player.color.color_value, self.trade_bank_button_rect, border_radius = 10)
             self.gameui.ui_screen.blit(self.trade_bank_button_text, self.trade_bank_button_text_rect)
             self.gameui.addRenderBoxes([self.trade_bank_button_rect.inflate(5, 5)])
             self.backup_rects.append(self.trade_bank_button_rect.inflate(5, 5))
@@ -130,7 +130,7 @@ class MainStageUi(player_ui.PlayerUi):
         if score_board.resource_card_pannel.active:
             trade_player_button_hover = self.trade_player_button_rect.collidepoint(mouse_pos)
             self.trade_player_button_active = score_board.resource_card_pannel.active
-            pygame.draw.rect(self.gameui.ui_screen, hover_color if trade_player_button_hover else self.player.color, self.trade_player_button_rect, border_radius = 10)
+            pygame.draw.rect(self.gameui.ui_screen, hover_color if trade_player_button_hover else self.player.color.color_value, self.trade_player_button_rect, border_radius = 10)
             self.gameui.ui_screen.blit(self.trade_player_button_text, self.trade_player_button_text_rect)
             self.gameui.addRenderBoxes([self.trade_player_button_rect.inflate(5, 5)])
             self.backup_rects.append(self.trade_player_button_rect.inflate(5, 5))
@@ -141,7 +141,7 @@ class MainStageUi(player_ui.PlayerUi):
 
         if self.need_update or (len(self.options) == 1 and self.options[0] == game_play_stage.MainStage.Substage.END) or (self.end_button_hover != self.end_button_rect.collidepoint(mouse_pos)):
             self.end_button_hover = self.end_button_rect.collidepoint(mouse_pos)
-            button_color = ui.color_over_time(self.player.color,(255,255,255)) if (len(self.options) == 1 and self.options[0] == game_play_stage.MainStage.Substage.END) else self.player.color
+            button_color = ui.color_over_time(self.player.color.color_value,(255,255,255)) if (len(self.options) == 1 and self.options[0] == game_play_stage.MainStage.Substage.END) else self.player.color.color_value
             pygame.draw.rect(self.gameui.screen, hover_color if self.end_button_hover else button_color, self.end_button_rect, border_radius = 10)
             self.gameui.screen.blit(self.end_button_text, self.end_button_text_rect)
             self.gameui.addRenderBoxes([self.end_button_rect.inflate(5, 5)])
@@ -270,7 +270,7 @@ class TradeOfferUi(player_ui.PlayerUi):
     def render(self):
         self.cleanup_ui()
 
-        player_color = self.gameui.katan.players[self.player_id].color
+        player_color = self.gameui.katan.players[self.player_id].color.color_value
         hover_color = (30, 200, 30)
         mouse_pos = pygame.mouse.get_pos()
         title_font = pygame.font.Font(None, 40)
@@ -367,7 +367,7 @@ class TradeOfferUi(player_ui.PlayerUi):
         # ---- 标题 ----
         rects = self.gameui.renderTextOnUiScreen(title,
                                                  (center_x, center_y - card_h / 2 - 40),
-                                                 self.gameui.katan.players[self.player_id].color,
+                                                 self.gameui.katan.players[self.player_id].color.color_value,
                                                  title_font)
         self.backup_rects.extend(rects)
         self.gameui.addRenderBoxes(rects)

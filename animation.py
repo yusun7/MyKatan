@@ -57,7 +57,7 @@ class BuildSettlementAnimation(Animation):
 
         if self.active:
             current_pos = calculateFallPosition(self.start_pos, self.end_pos, self.frame, self.duration)
-            img = pygame.image.load(f"picture/settlement{self.player_id}.png").convert_alpha()
+            img = pygame.image.load(self.gameui.katan.players[self.player_id].color.settlement_path).convert_alpha()
             img = pygame.transform.smoothscale(img, (22, 22))
             if self.frame < self.alpha_frame:
                 img.set_alpha(255 / self.alpha_frame * self.frame)
@@ -104,9 +104,10 @@ class BuildCityAnimation(Animation):
             self.active = False
 
         if self.active:
+            player = self.gameui.katan.players[self.player_id]
             if self.frame <= self.duration // 2: 
                 current_pos = calculateFallPosition(self.slot_pos, self.target_pos, self.frame, self.duration // 2)
-                img = pygame.image.load(f"picture/settlement{self.player_id}.png").convert_alpha()
+                img = pygame.image.load(player.color.settlement_path).convert_alpha()
                 img = pygame.transform.smoothscale(img, (22, 22))
                 rect = img.get_rect()
                 if self.duration // 2 - self.frame < self.alpha_frame:
@@ -119,7 +120,7 @@ class BuildCityAnimation(Animation):
                 self.gameui.addRenderBoxes([rect])
             else:
                 current_pos = calculateFallPosition(self.target_pos, self.slot_pos, self.frame - self.duration // 2, self.duration // 2)
-                img = pygame.image.load(f"picture/city{self.player_id}.png").convert_alpha()
+                img = pygame.image.load(player.color.city_path).convert_alpha()
                 img = pygame.transform.smoothscale(img, (35, 33))
                 rect = img.get_rect()
                 if self.frame - self.duration // 2 < self.alpha_frame:
@@ -175,7 +176,7 @@ class BuildRoadAnimation(Animation):
             rect = ui.rect_from_points(current_pos1, current_pos2).inflate(1, 1)
             # 保存被覆盖的图像
             self.backup_rect = rect
-            pygame.draw.line(self.gameui.board_screen, self.player.color, current_pos1, current_pos2, 10)
+            pygame.draw.line(self.gameui.board_screen, self.player.color.color_value, current_pos1, current_pos2, 10)
             self.gameui.addRenderBoxes([rect])
             self.gameui.renderSlots()
         else:

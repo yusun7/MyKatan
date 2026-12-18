@@ -38,13 +38,20 @@ class ScoreBoard(player_ui.PlayerUi):
         mouse_pos = pygame.mouse.get_pos()
 
         if self.need_update:
-            pygame.draw.rect(self.gameui.screen, self.player.color, self.pannel_pos, 0, 10)
+            self.gameui.addRenderBoxes([self.pannel_pos])
+            pygame.draw.rect(self.gameui.screen, self.player.color.color_value, self.pannel_pos, 0, 10)
             pygame.draw.rect(self.gameui.screen, (0,0,0), self.pannel_pos, 1, 10)
+
             font = pygame.font.Font(None, 30)
-            player_name = font.render(f"{self.player.name}     Score: {self.player.getScore() if self.gameui.katan.winner == -1 else self.player.getRealScore()}", False, (0,0,0))
-            name_rect = self.pannel_pos.move(5, 5)
-            self.gameui.screen.blit(player_name, name_rect)
-            self.gameui.addRenderBoxes([name_rect])
+            player_name = font.render(f"{self.player.name}", True, (0,0,0))
+            player_name_rect = player_name.get_rect(topleft=(self.pannel_pos.left + 5, self.pannel_pos.top + 5))
+            if player_name_rect.width > self.pannel_pos.width - 100:
+                player_name = pygame.transform.smoothscale(player_name, (self.pannel_pos.width - 100, player_name_rect.height))
+            self.gameui.screen.blit(player_name, player_name_rect)
+
+            player_score = font.render(f"Score: {self.player.getScore() if self.gameui.katan.winner == -1 else self.player.getRealScore()}", True, (0,0,0))
+            player_score_rect = player_score.get_rect(topright=(self.pannel_pos.right - 5, self.pannel_pos.top + 5))
+            self.gameui.screen.blit(player_score, player_score_rect)
 
         font = pygame.font.Font(None, 20)
         # 渲染资源卡按钮
@@ -83,7 +90,7 @@ class ScoreBoard(player_ui.PlayerUi):
             self.army_size = self.player.army_size
             self.largest_army_hover = self.largest_army_rect != None and self.largest_army_rect.collidepoint(mouse_pos)
             if self.largest_army_rect != None:
-                pygame.draw.rect(self.gameui.screen, self.player.color, self.largest_army_rect)
+                pygame.draw.rect(self.gameui.screen, self.player.color.color_value, self.largest_army_rect)
                 self.gameui.addRenderBoxes([self.largest_army_rect])
             
             if self.player.is_largest_army:
@@ -102,7 +109,7 @@ class ScoreBoard(player_ui.PlayerUi):
             text_pos = self.pannel_pos.move(10, 95)
             army_text = font.render(f"Army: {self.player.army_size}", False, (0,0,0))
             army_text_rect = army_text.get_rect(topleft=text_pos.topleft)
-            pygame.draw.rect(self.gameui.screen, self.player.color, army_text_rect.inflate(10, 0))
+            pygame.draw.rect(self.gameui.screen, self.player.color.color_value, army_text_rect.inflate(10, 0))
             self.gameui.screen.blit(army_text, army_text_rect)
             self.gameui.addRenderBoxes([army_text_rect])
 
@@ -114,7 +121,7 @@ class ScoreBoard(player_ui.PlayerUi):
             self.road_length = self.player.road_length
             self.longest_road_hover = self.longest_road_rect != None and self.longest_road_rect.collidepoint(mouse_pos)
             if self.longest_road_rect != None:
-                pygame.draw.rect(self.gameui.screen, self.player.color, self.longest_road_rect)
+                pygame.draw.rect(self.gameui.screen, self.player.color.color_value, self.longest_road_rect)
                 self.gameui.addRenderBoxes([self.longest_road_rect])
 
             if self.player.is_longest_road:
@@ -133,7 +140,7 @@ class ScoreBoard(player_ui.PlayerUi):
             text_pos = self.pannel_pos.move(80, 95)
             road_text = font.render(f"Road: {self.player.road_length}", False, (0,0,0))
             road_text_rect = road_text.get_rect(topleft=text_pos.topleft)
-            pygame.draw.rect(self.gameui.screen, self.player.color, road_text_rect.inflate(10, 0))
+            pygame.draw.rect(self.gameui.screen, self.player.color.color_value, road_text_rect.inflate(10, 0))
             self.gameui.screen.blit(road_text, road_text_rect)
             self.gameui.addRenderBoxes([road_text_rect])
            
@@ -179,7 +186,7 @@ class ScoreBoard(player_ui.PlayerUi):
     def getButtonColor(self, hover: bool, highlight: bool, offset: int = 10) -> tuple[int, int, int]:
         hover_color = (30, 200, 30)
         highlight_color = (255, 255, 255)
-        button_color = tuple(max(0, x - offset) for x in self.player.color)
+        button_color = tuple(max(0, x - offset) for x in self.player.color.color_value)
         if hover:
             return hover_color
         elif highlight:
@@ -273,7 +280,7 @@ class SelectPlayerResourceCards(player_ui.PlayerUi):
             font = pygame.font.Font(None, 30)
             rects = self.gameui.renderTextOnUiScreen(self.tip_text,
                                                      (self.gameui.screen_width / 2, self.gameui.screen_height / 2),
-                                                     self.player.color,
+                                                     self.player.color.color_value,
                                                      font)
             self.backup_rects.extend(rects)
             self.gameui.addRenderBoxes(rects)
@@ -286,7 +293,7 @@ class SelectPlayerResourceCards(player_ui.PlayerUi):
             bg_rect = button_rect.inflate(40, 20)
             if self.button_rect == None:
                 self.button_rect = bg_rect
-            pygame.draw.rect(self.gameui.ui_screen, hover_color if bg_rect.collidepoint(mouse_pos) else ui.color_over_time(color, self.player.color), bg_rect, border_radius = 20)
+            pygame.draw.rect(self.gameui.ui_screen, hover_color if bg_rect.collidepoint(mouse_pos) else ui.color_over_time(color, self.player.color.color_value), bg_rect, border_radius = 20)
             self.gameui.ui_screen.blit(ok_button, button_rect)
             self.gameui.addRenderBoxes([bg_rect])
 
@@ -554,7 +561,7 @@ class SelectPlayerDevCards(player_ui.PlayerUi):
             font = pygame.font.Font(None, 30)
             rects = self.gameui.renderTextOnUiScreen(self.tip_text,
                                                      (self.gameui.screen_width / 2, self.gameui.screen_height / 2),
-                                                     self.player.color,
+                                                     self.player.color.color_value,
                                                      font)
             self.backup_rects.extend(rects)
             self.gameui.addRenderBoxes(rects)
@@ -567,7 +574,7 @@ class SelectPlayerDevCards(player_ui.PlayerUi):
             bg_rect = button_rect.inflate(40, 20)
             if self.button_rect == None:
                 self.button_rect = bg_rect
-            pygame.draw.rect(self.gameui.ui_screen, hover_color if bg_rect.collidepoint(mouse_pos) else ui.color_over_time(color, self.player.color), bg_rect, border_radius = 20)
+            pygame.draw.rect(self.gameui.ui_screen, hover_color if bg_rect.collidepoint(mouse_pos) else ui.color_over_time(color, self.player.color.color_value), bg_rect, border_radius = 20)
             self.gameui.ui_screen.blit(ok_button, button_rect)
             self.gameui.addRenderBoxes([bg_rect])
 

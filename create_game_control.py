@@ -1,5 +1,8 @@
 from menu_ui.create_game_menu import CreateGameMenu
+import game
+import game_control
 import pygame
+import random
 import user_data
 
 class CreateGameControl:
@@ -34,4 +37,23 @@ class CreateGameControl:
         self.create_game_menu.mouseDownEvent(event)
         if self.create_game_menu.menu_close_notified:
             self.running = False
+        elif self.create_game_menu.start_game_notified:
+            self.running = False
+            players = self.setupGame()
+            print(players)
+
+            game = game_control.GameControl(players)
+            self.app_quit = not game.run()
+            if self.app_quit:
+                self.running = False
+                self.app_quit = True
+
+    def setupGame(self) -> list[game.Player]:
+        players = []
         
+        player_slots = [ player_slot for player_slot in self.create_game_menu.player_slots if player_slot.player_type != game.Player.Type.UNKNOWN ]
+        random.shuffle(player_slots)
+        for player_id, player_slot in enumerate(player_slots):
+            players.append(game.Player(player_id, player_slot.player_type, player_slot.color, name=player_slot.name, is_host=(player_slot.name==self.user.name and player_slot.player_type == game.Player.Type.LOCAL)))
+
+        return players

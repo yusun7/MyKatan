@@ -8,8 +8,8 @@ import stage.stage as stage
 import game_ui.ui as ui
 
 class GameControl:
-    def __init__(self, num_player: int):
-        self.katan = game.Katan(num_player)
+    def __init__(self, players: list[game.Player]):
+        self.katan = game.Katan(players)
         self.gameui = ui.GameUi(self.katan)
         self.current_stage = game_play_stage.InitialSelectSettlementRound1Stage(self.gameui, 0)
         # self.current_stage = game_play_stage.MainStage(self.gameui, 0) #TODO test
@@ -52,13 +52,15 @@ class GameControl:
         # self.katan.armyIncrease(0)
 
 
-    def run(self):
+    def run(self) -> bool:
         running = True
+        app_quit = False
 
         while running:
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
                     running = False
+                    app_quit = True
                 elif event.type == pygame.MOUSEBUTTONDOWN:
                     self.handleOptionEvent(event)
                 elif event.type == pygame.WINDOWRESTORED:
@@ -113,6 +115,8 @@ class GameControl:
             self.hasUpdate = False
             pygame.time.Clock().tick(60)
 
+        return not app_quit
+
     def next(self):
         if self.katan.winner != -1:
             self.animations.append(animation.GameOverAnimation(self.gameui))
@@ -149,10 +153,3 @@ class GameControl:
                 score_board.resource_card_pannel.mouseDownEvent(event)
             if score_board.dev_card_pannel.active and score_board.dev_card_pannel != self.player_decision.option_ui:
                 score_board.dev_card_pannel.mouseDownEvent(event)
-
-def main():
-    game_control = GameControl(4)
-    game_control.run()
-
-if __name__ == "__main__":
-    main()
