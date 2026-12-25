@@ -217,9 +217,9 @@ class Katan:
                       [Slot(i, 4) for i in range(9)],
                       [Slot(i, 5) for i in range(7)] ]
 
-        self.roads = []
-        self.shores = []
-        self.development_cards = []
+        self.roads:list[Road] = []
+        self.shores:list[Shore] = []
+        self.development_cards:list[DevelopmentCard] = []
         self.longest_road_player_id = None
         self.largest_army_player_id = None
         self.robber_location = None
@@ -241,7 +241,7 @@ class Katan:
                 # 选择地形
                 x = random.randrange(len(terrianDeck))
                 terrian.terrian = terrianDeck.pop(x)
-                print(f"|||Terrian row {i}, column {j}: {terrian.terrian}")
+                print(f"Terrian row {i}, column {j}: {terrian.terrian}")
                 if terrian.terrian == Terrian.DESERT:
                     # 设置盗贼
                     terrian.set_robber(True)

@@ -1,3 +1,4 @@
+import animation
 import game
 import pygame
 import random
@@ -25,23 +26,51 @@ class SelectSlotButtons(PlayerUi):
         self.slots = slots
         self.stage = stage
         self.backup_rects = None # 被按钮遮盖部分的位置
+        self.hover_rect = None
+
+        self.settlement_img = pygame.image.load(self.player.color.settlement_path).convert_alpha()
+        self.settlement_img = pygame.transform.smoothscale(self.settlement_img, (22, 22))
+        self.city_img = pygame.image.load(self.player.color.city_path).convert_alpha()
+        self.city_img = pygame.transform.smoothscale(self.city_img, (34, 33))
 
     def render(self):
-        color = (255,255,255)
+        mouse_pos = pygame.mouse.get_pos()
         hover_color = (30, 200, 30)
         renderBoxes = []
         needBackup = False
+
         if self.backup_rects == None:
             self.backup_rects = []
             needBackup = True
+        if self.hover_rect is not None:
+            self.gameui.ui_screen.fill((0,0,0,0), self.hover_rect)
+            renderBoxes.append(self.hover_rect)
+            self.hover_rect = None
+
         for slot in self.slots:
-            mouse_pos = pygame.mouse.get_pos()
+            if slot.player_id == -1:
+                img = self.settlement_img.copy()
+            else:
+                img = self.city_img.copy()
             slot_pos = self.gameui.getSlotPos(slot.position[0], slot.position[1])
-            hitbox = pygame.Rect(slot_pos[0] - 15, slot_pos[1] - 15, 30 , 30)
+            hitbox = img.get_rect(center=slot_pos)
+
             if needBackup:
                 backup_rect = hitbox.inflate(5, 5)
                 self.backup_rects.append(backup_rect)
-            pygame.draw.circle(self.gameui.ui_screen, hover_color if hitbox.collidepoint(mouse_pos) else ui.color_over_time(color, self.player.color.color_value), slot_pos, 15, 5)
+
+            self.gameui.ui_screen.fill((0,0,0,0), hitbox)
+            if hitbox.collidepoint(mouse_pos):
+                renderBoxes.append(hitbox)
+                img.set_alpha(200)
+                hitbox = hitbox.move(0, -15)
+                self.hover_rect = hitbox
+            else:
+                img.set_alpha(200)
+                img = pygame.transform.grayscale(img)
+                img.fill(ui.color_over_time(self.player.color.color_value, hover_color), special_flags=pygame.BLEND_RGB_MULT)
+                img.fill((100, 100, 100), special_flags=pygame.BLEND_RGB_ADD)
+            self.gameui.ui_screen.blit(img, hitbox)
             renderBoxes.append(hitbox)
         self.gameui.addRenderBoxes(renderBoxes)
 
@@ -53,6 +82,9 @@ class SelectSlotButtons(PlayerUi):
                 if hitbox.collidepoint(event.pos):
                     success, animations = self.stage.choose([slot])
                     if success:
+                        if self.hover_rect:
+                            self.gameui.addRenderBoxes([self.hover_rect])
+                            self.gameui.ui_screen.fill((0,0,0,0), self.hover_rect)
                         if self.backup_rects:
                             for rect in self.backup_rects:
                                 self.gameui.addRenderBoxes([rect])
@@ -61,6 +93,9 @@ class SelectSlotButtons(PlayerUi):
         elif event.button == RIGHT_BUTTON:
             success, animations = self.stage.choose([])
             if success:
+                if self.hover_rect:
+                    self.gameui.addRenderBoxes([self.hover_rect])
+                    self.gameui.ui_screen.fill((0,0,0,0), self.hover_rect)
                 if self.backup_rects:
                     for rect in self.backup_rects:
                         self.gameui.addRenderBoxes([rect])
@@ -78,6 +113,7 @@ class SelectTerrianButtons(PlayerUi):
         self.backup_rects = None # 被按钮遮盖部分的位置
 
     def render(self):
+        mouse_pos = pygame.mouse.get_pos()
         color = (255,255,255)
         hover_color = (30, 200, 30)
         renderBoxes = []
@@ -86,7 +122,6 @@ class SelectTerrianButtons(PlayerUi):
             self.backup_rects = []
             needBackup = True
         for terrian_slot in self.terrian_slots:
-            mouse_pos = pygame.mouse.get_pos()
             terrian_pos = self.gameui.getHexCenter(terrian_slot.position[0], terrian_slot.position[1])
             hitbox = pygame.Rect(terrian_pos[0] - 20, terrian_pos[1] - 20, 40, 40)
             if needBackup:
@@ -477,9 +512,10 @@ class SelectResourceCard(PlayerUi):
         return False, None
 
 class GameOverUi(PlayerUi): #TODO ai生成，未检查
-    def __init__(self, winner_id: int, gameui, stage=None):
+    def __init__(self, winner_id:int, gameui:ui.GameUi, game_over_animation:animation.GameOverAnimation ,stage:Stage=None):
         self.winner_id = winner_id
         self.gameui = gameui
+        self.game_over_animation = game_over_animation
         self.player = gameui.katan.players[winner_id]
         self.stage = stage
         self.backup_rects = []
@@ -701,12 +737,12 @@ class GameOverUi(PlayerUi): #TODO ai生成，未检查
         self.gameui.ui_screen.blit(self.ok_text, self.ok_text_rect)
         self._add(self.ok_button_rect)
 
-    # ---------------- 交互 ----------------
-
-    def mouseDownEvent(self, event):
+    def mouseDownEvent(self, event) -> tuple[bool, list[animation.Animation]]:
         if (event.type == pygame.MOUSEBUTTONDOWN
                 and event.button == 1
                 and self.ok_button_rect.collidepoint(event.pos)):
-            #TODO 返回上一级菜单
-            pass
+            self.gameui.end_game_notified = True
+            self.game_over_animation.active = False
+            return True, [animation.GameFadeOutAnimation(self.gameui)]
+
         return False, None

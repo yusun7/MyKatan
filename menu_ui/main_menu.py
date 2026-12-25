@@ -20,6 +20,8 @@ PANEL_OVERLAY_COLOR = (0, 0, 0, 140)        # 面板后面的半透明遮罩
 PANEL_PADDING = 24
 
 class MainMenu:
+    FADE_IN_LENGTH = 15
+    FADE_OUT_LENGTH = 10
     def __init__(self, main_screen: pygame.Surface, user: user_data.UserData):
         self.main_screen = main_screen
         self.user = user
@@ -39,6 +41,11 @@ class MainMenu:
 
         # 菜单图层
         self.menu_screen = pygame.Surface((self.screen_width, self.screen_height), pygame.SRCALPHA)
+
+        self.cover_screen = pygame.Surface((self.screen_width, self.screen_height), pygame.SRCALPHA)
+        self.fade_in_frame = 0
+        self.fade_out_frame = 0
+        self.animation_in_progress = True
 
         # 标题字体
         self.title_font = pygame.font.Font(
@@ -154,6 +161,8 @@ class MainMenu:
                 self.menu_screen.fill((255, 255, 255, 100), self.user_name_rect)
                 self.menu_screen.blit(self.user_name_text, self.user_name_rect)
 
+        self.animation_in_progress = self._renderFadeAnimation()
+
         self.need_update = False
 
     def _renderUserNamePannel(self, mouse_pos: tuple[int, int]):
@@ -189,10 +198,40 @@ class MainMenu:
         """面板按钮：悬停时换成高亮文字"""
         self.menu_screen.blit(hover_img if rect.collidepoint(mouse_pos) else img, rect)
 
+    def _renderFadeAnimation(self) -> bool:
+        alpha = 0
+        if self.fade_in_frame < self.FADE_IN_LENGTH:
+            alpha = 255 / self.FADE_IN_LENGTH * (self.FADE_IN_LENGTH - self.fade_in_frame)
+            self.fade_in_frame += 1
+
+        if self.fade_out_frame > 0:
+            self.fade_out_frame -= 1
+            alpha = max(alpha, 255 / self.FADE_OUT_LENGTH * (self.FADE_OUT_LENGTH - self.fade_out_frame))
+
+        rect = self.cover_screen.get_rect()
+        if alpha > 0:
+            pygame.draw.rect(self.cover_screen, (0, 0, 0, int(alpha)), rect)
+            self.addRenderBox(rect)
+            return True
+
+        # 淡入刚结束的下一帧不再画遮罩，并补一次整屏重绘，
+        # 把最后一帧留下的半透明遮罩完全去掉；
+        # 淡出结束时保持全黑画面，由 MainMenuControl 切到下一个菜单
+        if self.animation_in_progress and not self.create_game_notified:
+            self.addRenderBox(rect)
+        return False
+
     def update(self):
+        # 淡出已经全黑、等待切到下一个菜单的那一帧：保持黑屏，不再重画菜单
+        if not self.animation_in_progress and self.create_game_notified:
+            self.render_boxes.clear()
+            return
+
         for rect in self.render_boxes:
             self.main_screen.blit(self.background_screen, rect, rect)
             self.main_screen.blit(self.menu_screen, rect, rect)
+            if self.animation_in_progress:
+                self.main_screen.blit(self.cover_screen, rect, rect)
         if len(self.render_boxes) > 0:
             pygame.display.update(self.render_boxes)
 
@@ -220,6 +259,8 @@ class MainMenu:
         if self.create_game_rect.collidepoint(event.pos):
             self.need_update = True
             self.create_game_notified = True
+            if not self.animation_in_progress:
+                self.fade_out_frame = self.FADE_OUT_LENGTH
         elif self.user_name_rect.collidepoint(event.pos):
             self.openUserNamePannel()
 

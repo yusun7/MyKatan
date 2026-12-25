@@ -6,17 +6,18 @@ import game_ui.player_ui as player_ui
 import pygame
 import stage.stage as stage
 import game_ui.ui as ui
+import game_start_animations
 
 class GameControl:
     def __init__(self, players: list[game.Player]):
         self.katan = game.Katan(players)
         self.gameui = ui.GameUi(self.katan)
-        self.current_stage = game_play_stage.InitialSelectSettlementRound1Stage(self.gameui, 0)
+        self.current_stage = game_play_stage.StartGameStage(self.gameui)
         # self.current_stage = game_play_stage.MainStage(self.gameui, 0) #TODO test
         self.player_decision = player_decision.PlayerDecision(self.gameui)
         self.updateAll = True
         self.hasUpdate = True
-        self.animations = []
+        self.animations:list[animation.Animation] = [game_start_animations.GameStartAnimation(self.gameui)]
         self.game_end = False
 
         # TODO test
@@ -67,6 +68,10 @@ class GameControl:
                     self.hasUpdate = True
                     self.updateAll = True
 
+            if self.gameui.end_game_notified and len(self.animations) == 0:
+                running = False
+                break
+
             # 处理机器人玩家的选择
             if self.player_decision.player != None and self.player_decision.player.player_type == game.Player.Type.BOT:
                 success, animations = self.player_decision.getBotDecision()
@@ -78,6 +83,9 @@ class GameControl:
                 self.gameui.render()
                 if hasattr(self.player_decision.option_ui, "forceRender"):
                     self.player_decision.option_ui.forceRender()
+
+            # 提示正在行动的玩家
+            self.gameui.renderActionPlayerReminder(self.current_stage.player_id)
 
             # 更新动画
             if len(self.animations) != 0:
@@ -103,11 +111,10 @@ class GameControl:
                     score_board.dev_card_pannel.render()
 
             # 没动画且不等待答复且游戏未结束时，尝试进入下一个阶段
-            if self.player_decision.option_type == stage.OptionType.NONE and len(self.animations) == 0:
+            if (self.player_decision.option_type == stage.OptionType.NONE and
+                    len(self.animations) == 0 and
+                    not self.gameui.end_game_notified):
                 self.next()
-
-            # 提示正在行动的玩家
-            self.gameui.renderActionPlayerReminder(self.current_stage.player_id)
 
             # 更新屏幕
             self.gameui.update(self.updateAll)
@@ -119,8 +126,9 @@ class GameControl:
 
     def next(self):
         if self.katan.winner != -1:
-            self.animations.append(animation.GameOverAnimation(self.gameui))
-            self.player_decision.option_ui = player_ui.GameOverUi(self.katan.winner, self.gameui)
+            game_over_animation = animation.GameOverAnimation(self.gameui)
+            self.animations.append(game_over_animation)
+            self.player_decision.option_ui = player_ui.GameOverUi(self.katan.winner, self.gameui, game_over_animation)
 
             # 游戏结束
             return
@@ -138,6 +146,7 @@ class GameControl:
         if self.player_decision.option_ui != None:
             success, animations = self.player_decision.getLocalPlayerDecision(event)
             if success:
+                self.player_decision.clearOptions()
                 self.animations.extend(animations)
 
         for score_board in self.gameui.score_boards:

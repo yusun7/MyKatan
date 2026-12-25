@@ -33,18 +33,25 @@ class MainMenuControl:
             self.main_menu.render()
             self.main_menu.update()
 
+            self.handleNextMenuEvent()
+
             pygame.time.Clock().tick(60)
 
         return not self.app_quit
 
     def handleOptionEvent(self, event):
         self.main_menu.mouseDownEvent(event)
-        if self.main_menu.create_game_notified:
+
+    def handleNextMenuEvent(self):
+        if self.main_menu.create_game_notified and not self.main_menu.animation_in_progress:
             self.main_menu.create_game_notified = False
             create_game_menu = create_game_control.CreateGameControl(self.main_screen, self.user)
             self.app_quit = not create_game_menu.run()
             if self.app_quit:
                 self.running = False
                 self.app_quit = True
+            else:
+                self.main_menu.fade_in_frame = 0
+
 
 

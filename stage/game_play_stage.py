@@ -6,6 +6,20 @@ import random
 from stage.stage import Stage, OptionType
 import game_ui.ui as ui
 
+class StartGameStage(Stage):
+    def __init__(self, gameui: ui.GameUi, player_id: int = 0, last_stage: Stage = None):
+        self.gameui = gameui
+        self.player_id = player_id
+
+    def options(self) -> tuple[OptionType, list]:
+        return OptionType.NONE, None
+
+    def choose(self, input: list) -> tuple[bool, list[animation.Animation]]:
+        return False, None
+
+    def nextStage(self) -> Stage:
+        return InitialSelectSettlementRound1Stage(self.gameui, 0)
+
 # 开局第一轮房屋道路选择
 class InitialSelectSettlementRound1Stage(Stage):
     class Substage(Enum):

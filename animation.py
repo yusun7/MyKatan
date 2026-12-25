@@ -777,6 +777,8 @@ class GameOverAnimation(Animation): #TODO ai生成，未检查
             self.color = color
             self.size = size
 
+            self.active = True
+
         def update(self, gravity=0.15, drag=0.985):
             self.x += self.vx
             self.y += self.vy
@@ -802,7 +804,7 @@ class GameOverAnimation(Animation): #TODO ai生成，未检查
         self.spawn_interval = spawn_interval      # 每隔多少帧发射一颗
         self.frame = 0
         self.particles = []
-        self.active = True                        # 永远 True
+        self.active = True
         self.backup_rects = []
 
     # ---------------- 内部 ----------------
@@ -863,6 +865,9 @@ class GameOverAnimation(Animation): #TODO ai生成，未检查
     def update(self):
         self.frame += 1
 
+        if not self.active:
+            return
+
         # 定时发射
         if self.frame % self.spawn_interval == 0:
             self._spawn_firework()
@@ -887,4 +892,30 @@ class GameOverAnimation(Animation): #TODO ai生成，未检查
             self.gameui.addRenderBoxes([r])
 
     def isDone(self) -> bool:
-        return False          # 循环播放，永不结束
+        return not self.active
+
+class GameFadeOutAnimation(Animation):
+    def __init__(self, gameui: ui.GameUi, duration: int = 15):
+        self.gameui = gameui
+        self.duration = duration
+
+        self.frame = 0
+        self.active = True
+
+    def preupdate(self):
+        pass
+
+    def update(self):
+        if not self.active:
+            return
+
+        self.frame += 1
+        if self.frame >= self.duration:
+            self.active = False
+
+        alpha = 255 * self.frame / self.duration
+        self.gameui.ui_screen.fill((0,0,0,alpha), self.gameui.ui_screen.get_rect())
+        self.gameui.addRenderBoxes([self.gameui.ui_screen.get_rect()])
+
+    def isDone(self):
+        return not self.active

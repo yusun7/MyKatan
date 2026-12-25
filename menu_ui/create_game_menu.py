@@ -173,6 +173,9 @@ class PlayerSlot:
         pygame.draw.line(screen, (70, 70, 70), (x, y - arm), (x, y + arm), 3)
 
 class CreateGameMenu:
+    FADE_IN_LENGTH = 15
+    FADE_OUT_LENGTH = 10
+
     def __init__(self, main_screen: pygame.Surface, user: user_data.UserData):
         self.main_screen = main_screen
         self.user = user
@@ -202,6 +205,12 @@ class CreateGameMenu:
 
         # 菜单图层
         self.menu_screen = pygame.Surface((self.screen_width, self.screen_height), pygame.SRCALPHA)
+
+        # 淡入淡出动画
+        self.cover_screen = pygame.Surface((self.screen_width, self.screen_height), pygame.SRCALPHA)
+        self.fade_in_frame = 0
+        self.fade_out_frame = 0
+        self.animation_in_progress = True
 
         self.back_font = pygame.font.Font(None, int(self.screen_height * 0.045))
         self.back_text = self.back_font.render("< BACK", True, (0, 0, 0))
@@ -272,12 +281,43 @@ class CreateGameMenu:
                 pygame.draw.rect(self.menu_screen, (100, 100, 100), self.start_game_rect, border_radius = 5)
             self.menu_screen.blit(self.start_game_text, self.start_game_text.get_rect(center=self.start_game_rect.center))
 
+        self.animation_in_progress = self._renderFadeAnimation()
+
         self.need_update = False
 
+    def _renderFadeAnimation(self) -> bool:
+        alpha = 0
+        if self.fade_in_frame < self.FADE_IN_LENGTH:
+            alpha = 255 / self.FADE_IN_LENGTH * (self.FADE_IN_LENGTH - self.fade_in_frame)
+            self.fade_in_frame += 1
+
+        if self.fade_out_frame > 0:
+            self.fade_out_frame -= 1
+            alpha = max(alpha, 255 / self.FADE_OUT_LENGTH * (self.FADE_OUT_LENGTH - self.fade_out_frame))
+
+        rect = self.cover_screen.get_rect()
+        if alpha > 0:
+            pygame.draw.rect(self.cover_screen, (0, 0, 0, int(alpha)), rect)
+            self.addRenderBox(rect)
+            return True
+
+        # 刚结束淡入时补一次整屏无遮罩重绘，清掉最后一帧留下的半透明遮罩；
+        # 淡出结束时保持全黑画面，由 CreateGameControl 切到下一个界面
+        if self.animation_in_progress and not (self.menu_close_notified or self.start_game_notified):
+            self.addRenderBox(rect)
+        return False
+
     def update(self):
+        # 淡出已经全黑、等待切到下一个界面的那一帧：保持黑屏，不再重画菜单
+        if not self.animation_in_progress and (self.menu_close_notified or self.start_game_notified):
+            self.render_boxes.clear()
+            return
+
         for rect in self.render_boxes:
             self.main_screen.blit(self.background_screen, rect, rect)
             self.main_screen.blit(self.menu_screen, rect, rect)
+            if self.animation_in_progress:
+                self.main_screen.blit(self.cover_screen, rect, rect)
         if len(self.render_boxes) > 0:
             pygame.display.update(self.render_boxes)
 
@@ -285,10 +325,15 @@ class CreateGameMenu:
 
     def mouseDownEvent(self, event: pygame.event.Event) -> bool:
         if event.button == LEFT_BUTTON:
+            exit_requested = self.menu_close_notified or self.start_game_notified
             if self.back_text_rect.collidepoint(event.pos):
                 self.menu_close_notified = True
             elif self.start_game_enable and self.start_game_rect.collidepoint(event.pos):
                 self.start_game_notified = True
+
+            # 只有第一次请求退出时才开始淡出；淡出途中再点按钮不会重置进度
+            if not exit_requested and (self.menu_close_notified or self.start_game_notified):
+                self.fade_out_frame = self.FADE_OUT_LENGTH
 
         for slot_id, player_slot in enumerate(self.player_slots):
             if player_slot.mouseDownEvent(event):

@@ -28,6 +28,8 @@ class GameUi:
         self.screen_height = 650
         self.hex_width = 96
         self.hex_height = 120
+        self.bg_color = (240, 214, 155)
+        self.end_game_notified = False
 
         # 图层
         self.main_screen = pygame.display.set_mode((self.screen_width, self.screen_height))
@@ -87,7 +89,7 @@ class GameUi:
         self.render_boxes.clear()
 
     def render(self):
-        self.screen.fill((240, 214, 155))
+        self.screen.fill(self.bg_color)
         self.ui_screen.fill((0, 0, 0, 0))
         self.renderShores()
         self.renderBoard()
@@ -197,8 +199,11 @@ class GameUi:
         img = pygame.transform.smoothscale(img, (84, 124.5))
         self.dev_card_rect = img.get_rect()
         self.dev_card_rect.center = (self.screen_width - 80, self.screen_height / 2 + 100)
+        if len(self.katan.development_cards) > 0:
+            self.screen.blit(img, self.dev_card_rect)
+        else:
+            self.screen.fill(self.bg_color, self.dev_card_rect)    
         self.addRenderBoxes([self.dev_card_rect])
-        self.screen.blit(img, self.dev_card_rect)
 
     def renderActionPlayerReminder(self, player_id: int):
         if player_id != self.action_player:
